@@ -611,7 +611,7 @@ function renderClients(){
   const {base,list:c}=results();updateChips(base,c.length);
   const shown=c.slice(0,limit),adm=isAdmin();
   $('clientsBody').innerHTML=shown.length?shown.map((x,i)=>{const s=stage(x.stage),u=userById(x.userId);
-    return `<tr class="${sel.has(x.id)?'sel':''}">${adm?`<td><input type="checkbox" ${sel.has(x.id)?'checked':''} onchange="toggleSel('${x.id}',this.checked)"></td>`:''}<td style="color:var(--muted)">${i+1}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.phone)}</td><td>${esc(x.address)||'—'}</td><td>${esc(x.diseaseType)||'—'}</td><td style="color:var(--success);font-weight:700;white-space:nowrap">${x.finalPrice?money(x.finalPrice):'—'}</td><td><span class="badge" style="background:${s.bg};color:${s.color}">${s.name}</span></td>${adm?`<td>${u?esc(userLabel(u)):'—'}</td>`:''}<td style="color:var(--muted)">${fdate(x.createdAt)}</td><td style="white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="openDetail('${x.id}')">Ko'rish</button> <button class="btn btn-secondary btn-sm" onclick="printBlank('${x.id}')">Blanka</button> <button class="btn btn-secondary btn-sm" onclick="openClientModal('${x.id}')">Tahrir</button> <button class="btn btn-danger btn-sm" onclick="delClient('${x.id}')">O'chirish</button></td></tr>`}).join('')
+    return `<tr class="${sel.has(x.id)?'sel':''}">${adm?`<td><input type="checkbox" ${sel.has(x.id)?'checked':''} onchange="toggleSel('${x.id}',this.checked)"></td>`:''}<td style="color:var(--muted)">${i+1}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.phone)}</td><td>${esc(x.address)||'—'}</td><td>${esc(x.diseaseType)||'—'}</td><td style="color:var(--success);font-weight:700;white-space:nowrap">${x.finalPrice?money(x.finalPrice):'—'}</td><td><span class="badge" style="background:${s.bg};color:${s.color}">${s.name}</span></td>${adm?`<td>${u?esc(userLabel(u)):'—'}</td>`:''}<td style="color:var(--muted)">${fdate(x.createdAt)}</td><td style="white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="openDetail('${x.id}')">Ko'rish</button> <button class="btn btn-secondary btn-sm" onclick="printBlank('${x.id}')">Blanka</button> <button class="btn btn-secondary btn-sm" onclick="openClientModal('${x.id}')">Tahrir</button> ${adm?`<button class="btn btn-danger btn-sm" onclick="delClient('${x.id}')">O'chirish</button>`:''}</td></tr>`}).join('')
    :`<tr><td colspan="11" class="empty">Mijozlar topilmadi</td></tr>`;
   $('moreBox').classList.toggle('hidden',c.length<=limit);
   if(adm){const all=c.length>0&&c.every(x=>sel.has(x.id));$('selAll').checked=all;updateBulk()}
@@ -634,7 +634,7 @@ async function assignSel(){
   }catch(e){toast(e.message,'err')}
 }
 async function delClient(id){
-  const x=S.clients.get(id);if(!x)return;
+  const x=S.clients.get(id);if(!x||!isAdmin())return;
   if(!confirm(`"${x.name}" o'chirilsinmi? Bu amalni qaytarib bo'lmaydi.`))return;
   try{await api('deleteClient',{id});S.clients.delete(id);sel.delete(id);toast("Mijoz o'chirildi");refresh()}catch(e){toast(e.message,'err')}
 }
