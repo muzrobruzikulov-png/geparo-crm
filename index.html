@@ -278,6 +278,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
     <section id="view-dashboard" class="view">
       <div class="page-header"><h1>Dashboard</h1><button class="btn btn-primary" onclick="openClientModal()">+ Yangi mijoz</button></div>
       <div class="page-body">
+        <div class="tbl-wrap" style="margin-bottom:18px"><div class="dbar" id="fdate-dashboard" style="padding-top:12px"></div><div class="fcount" id="dnote" style="padding:0 16px 12px"></div></div>
         <div class="stats" id="stats"></div>
         <div class="box admin-only hidden"><h3>Menejerlar bo'yicha</h3><div class="scroll" id="mgrStats"></div></div>
         <div class="box"><h3>Voronka holati</h3><div id="stageStats"></div></div>
@@ -508,7 +509,9 @@ const allClients=()=>[...S.clients.values()];
 
 /* ---------- DASHBOARD ---------- */
 function renderDashboard(){
-  const c=allClients(),recv=c.filter(x=>x.stage===9);
+  const c=dateFilter(allClients()),recv=c.filter(x=>x.stage===9);
+  const dn=t=>fdate(new Date(t+'T00:00:00').getTime());
+  $('dnote').textContent=`Davr: ${(F.from||F.to)?(F.from?dn(F.from):'…')+' — '+(F.to?dn(F.to):'…'):'barcha vaqt'} · ${F.dm==='updated'?"oxirgi o'zgarish":"qo'shilgan sana"} bo'yicha`;
   $('stats').innerHTML=`
    <div class="stat"><div class="v">${c.length}</div><div class="l">Jami mijozlar</div></div>
    <div class="stat"><div class="v">${c.filter(x=>x.stage>=7).length}</div><div class="l">Buyurtma bergan</div></div>
@@ -520,8 +523,8 @@ function renderDashboard(){
       return `<tr><td><b>${esc(userLabel(u))}</b></td><td>${m.length}</td><td>${m.filter(x=>x.stage===1).length}</td><td>${m.filter(x=>x.stage>=7).length}</td><td>${r.length}</td><td>${money(r.reduce((s,x)=>s+x.finalPrice,0))}</td></tr>`}).join('')+`</tbody></table>`;
   }
   $('stageStats').innerHTML=STAGES.map(s=>{
-    const n=c.filter(x=>x.stage===s.id).length,p=c.length?n/c.length*100:0;
-    return `<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><span style="width:170px;font-size:13px">${s.name}</span><div style="flex:1;background:var(--tan);height:8px;border-radius:4px;overflow:hidden"><div style="width:${p}%;background:${s.dot};height:100%"></div></div><b style="width:40px;text-align:right">${n}</b></div>`}).join('');
+    const st=c.filter(x=>x.stage===s.id),n=st.length,sm=st.reduce((a,x)=>a+(x.finalPrice||0),0),p=c.length?n/c.length*100:0;
+    return `<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><span style="width:170px;font-size:13px">${s.name}</span><div style="flex:1;background:var(--tan);height:8px;border-radius:4px;overflow:hidden"><div style="width:${p}%;background:${s.dot};height:100%"></div></div><b style="width:40px;text-align:right">${n}</b><span class="csm" style="width:130px;text-align:right;font-size:12px">(${num(sm)})</span></div>`}).join('');
 }
 
 /* ---------- QIDIRUV VA FILTR ---------- */
@@ -585,14 +588,16 @@ function scoreClient(x,tokens,digitsQ){
   }
   return total;
 }
+function dateFilter(c){
+  if(!F.from&&!F.to)return c;
+  let f=F.from,t=F.to;if(f&&t&&f>t)[f,t]=[t,f];
+  const lo=f?new Date(f+'T00:00:00').getTime():-Infinity,hi=t?new Date(t+'T23:59:59.999').getTime():Infinity;
+  return c.filter(x=>{const v=F.dm==='updated'?x.updatedAt:x.createdAt;return v>=lo&&v<=hi});
+}
 function results(){
   let c=allClients();
   if(F.user)c=c.filter(x=>x.userId===F.user);
-  if(F.from||F.to){
-    let f=F.from,t=F.to;if(f&&t&&f>t)[f,t]=[t,f];
-    const lo=f?new Date(f+'T00:00:00').getTime():-Infinity,hi=t?new Date(t+'T23:59:59.999').getTime():Infinity;
-    c=c.filter(x=>{const t=F.dm==='updated'?x.updatedAt:x.createdAt;return t>=lo&&t<=hi});
-  }
+  c=dateFilter(c);
   const raw=F.q.trim();let base=null;
   if(raw){
     const dq=raw.replace(/[\s+\-().]/g,''),digitsQ=/^[\d\s+\-().]+$/.test(raw)&&/^\d{3,}$/.test(dq)?dq:null,tokens=norm(raw).split(' ').filter(Boolean);
@@ -647,7 +652,7 @@ function renderDateRows(){
   const h=`<span class="dl">Davr:</span>${PRESETS.map(([id,n])=>`<button class="pchip ${F.preset===id?'on':''}" onclick="setPreset('${id}')">${n}</button>`).join('')}
     <input type="date" value="${F.from}" onchange="setDates(this.value,null)" title="dan"><span style="color:var(--muted)">—</span><input type="date" value="${F.to}" onchange="setDates(null,this.value)" title="gacha">
     <select onchange="setDateMode(this.value)" title="Qaysi sana bo'yicha"><option value="created" ${F.dm==='created'?'selected':''}>Qo'shilgan sana</option><option value="updated" ${F.dm==='updated'?'selected':''}>Oxirgi o'zgarish</option></select>`;
-  ['kanban','clients'].forEach(v=>{const e=$('fdate-'+v);if(e)e.innerHTML=h});
+  ['dashboard','kanban','clients'].forEach(v=>{const e=$('fdate-'+v);if(e)e.innerHTML=h});
 }
 function setPreset(p){F.preset=p;if(p!=='custom')[F.from,F.to]=presetRange(p);renderDateRows();limit=100;refresh()}
 function setDates(a,b){if(a!==null)F.from=a;if(b!==null)F.to=b;F.preset=(F.from||F.to)?'custom':'all';renderDateRows();limit=100;refresh()}
