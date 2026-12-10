@@ -69,7 +69,7 @@ button{font-family:inherit}
 .who .n{font-size:13px;font-weight:700}.who .r{color:var(--muted);font-size:11px}
 .btn-logout{width:100%;background:rgba(255,255,255,.6);color:var(--text);border:1px solid rgba(122,82,50,.15);padding:8px;border-radius:var(--radius);cursor:pointer;font-size:13px;font-weight:600}
 .btn-logout:hover{background:#fff}
-.main{margin-left:236px;flex:1;min-width:0}
+.main{margin-left:236px;flex:1;min-width:0;background:var(--app-bg,var(--bg))}
 .page-header{background:#fff;padding:16px 26px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .page-header h1{font-size:19px}
 .page-body{padding:22px 26px}
@@ -147,6 +147,12 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
 #toast.show{opacity:1;transform:none}
 #toast.ok{background:var(--success)}#toast.err{background:var(--danger)}
 
+.bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.bgsw{height:74px;border:2px solid var(--border);border-radius:12px;cursor:pointer;position:relative;font-weight:600;font-size:12px;color:var(--text);display:flex;align-items:flex-end;padding:6px;text-align:left;font-family:inherit;transition:.15s;overflow:hidden}
+.bgsw span{background:rgba(255,255,255,.88);padding:1px 7px;border-radius:6px}
+.bgsw:hover{border-color:#C9B49B}
+.bgsw.on{border-color:var(--primary);box-shadow:0 0 0 3px rgba(148,103,63,.25)}
+.bgsw.custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .fcount{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 12px;border-bottom:1px solid var(--border)}
 .chip{border:1.5px solid var(--border);background:#fff;border-radius:20px;padding:4px 11px;font-size:12px;cursor:pointer;font-weight:600;transition:.15s}
@@ -417,10 +423,10 @@ async function doLogin(){
 }
 async function start(){
   const j=await api('sync',{since:0});
-  S.clients.clear();me=j.me;applySync(j);setStatus(true);initApp();
+  S.clients.clear();me=j.me;applySync(j);setStatus(true);loadBg();initApp();
 }
 function logout(expired){
-  me=null;TOKEN='';localStorage.removeItem('geparo_token');S.clients.clear();sel.clear();
+  me=null;TOKEN='';localStorage.removeItem('geparo_token');S.clients.clear();sel.clear();document.documentElement.style.removeProperty('--app-bg');
   $('app').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('loginPass').value='';
   $('loginErr').textContent=expired===true?"Seans tugadi, qaytadan kiring":'';
 }
@@ -805,6 +811,36 @@ async function doImport(){
   finally{$('impGo').textContent='Import qilish';$('impGo').disabled=false}
 }
 
+/* ---------- ORQA FON ---------- */
+const LEAF="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M14 40c0-10 7-17 20-18-1 12-8 20-18 20-1 0-2 0-2-2z' fill='%23E6D2B8' fill-opacity='.6'/%3E%3C/svg%3E\") 0 0/64px 64px,#FAF5EE";
+const BGS=[
+  {id:'default',name:'Asl',css:'#FAF5EE'},
+  {id:'white',name:'Oq',css:'#FFFFFF'},
+  {id:'sand',name:'Qum',css:'linear-gradient(135deg,#FBF3E4,#F0DFC4)'},
+  {id:'latte',name:'Latte',css:'linear-gradient(135deg,#F6ECDF,#E3CDB0)'},
+  {id:'leaf',name:'Barglar',css:LEAF},
+  {id:'dots',name:'Nuqtali',css:'radial-gradient(#DCC5A6 1.3px,transparent 1.3px) 0 0/20px 20px,#FAF5EE'},
+  {id:'stripe',name:'Chiziqli',css:'repeating-linear-gradient(45deg,#FAF5EE,#FAF5EE 14px,#F5ECDF 14px,#F5ECDF 28px)'},
+  {id:'green',name:'Yashil',css:'linear-gradient(135deg,#F1F6EC,#DDE9D0)'},
+  {id:'sky',name:'Osmon',css:'linear-gradient(135deg,#EEF4FB,#D9E6F5)'},
+  {id:'rose',name:'Atirgul',css:'linear-gradient(135deg,#FCF0F0,#F3DADA)'},
+  {id:'lav',name:'Lavanda',css:'linear-gradient(135deg,#F4F0FA,#E2DAF1)'}
+];
+const bgCss=v=>{const b=BGS.find(x=>x.id===v);return b?b.css:(/^#[0-9a-f]{6}$/i.test(v||'')?v:BGS[0].css)};
+function applyBg(v){document.documentElement.style.setProperty('--app-bg',bgCss(v))}
+function loadBg(){applyBg(me.bg||localStorage.getItem('geparo_bg_'+me.id)||'default')}
+function markBg(){
+  const cur=me.bg||'default';
+  document.querySelectorAll('.bgsw[data-bg]').forEach(e=>e.classList.toggle('on',e.dataset.bg==='custom'?cur[0]==='#':e.dataset.bg===cur));
+}
+async function selectBg(v){
+  applyBg(v);me.bg=v;localStorage.setItem('geparo_bg_'+me.id,v);
+  const u=S.users.find(x=>x.id===me.id);if(u)u.bg=v;
+  markBg();
+  try{await api('saveSettings',{bg:v});toast("Orqa fon saqlandi")}
+  catch(e){toast("Fon shu qurilmada saqlandi, serverga yozilmadi: "+e.message,'err')}
+}
+
 /* ---------- SETTINGS ---------- */
 function renderSettings(){
   let h=`<div class="box"><h3>Parolni o'zgartirish</h3>
@@ -813,6 +849,10 @@ function renderSettings(){
    <div class="fg"><label>Yangi parolni tasdiqlang</label><input type="password" id="pNew2"></div>
    <button class="btn btn-primary" onclick="changePass()">Saqlash</button></div>
    <div class="box"><h3>Ma'lumotlar</h3><p style="color:var(--muted);line-height:1.6">Barcha ma'lumotlar onlayn serverda (Google Sheet) saqlanadi va har 30 soniyada avtomatik yangilanadi. Istalgan qurilmadan o'z login-paroli bilan kirish mumkin.</p></div>`;
+  const cur=me.bg||'default',customHex=/^#[0-9a-f]{6}$/i.test(cur)?cur:'#f0e4d2';
+  h+=`<div class="box full"><h3>Orqa fon</h3><p style="color:var(--muted);margin-bottom:14px">O'zingizga yoqqan fonni tanlang. Bu faqat sizning akkauntingizga ta'sir qiladi va istalgan qurilmada saqlanib qoladi.</p>
+   <div class="bgs">${BGS.map(b=>`<button class="bgsw ${cur===b.id?'on':''}" data-bg="${b.id}" style="background:${esc(b.css)}" onclick="selectBg('${b.id}')"><span>${b.name}</span></button>`).join('')}
+   <label class="bgsw custom ${cur[0]==='#'?'on':''}" data-bg="custom" style="background:${cur[0]==='#'?cur:'conic-gradient(#F3DADA,#F0DFC4,#DDE9D0,#D9E6F5,#E2DAF1,#F3DADA)'}"><input type="color" value="${customHex}" oninput="applyBg(this.value)" onchange="selectBg(this.value)"><span>Boshqa rang</span></label></div></div>`;
   if(isAdmin()){
     h+=`<div class="box full"><h3>Foydalanuvchilar</h3>${S.users.map(u=>`
      <div class="urow"><div><b>${esc(u.name)}</b><div style="font-size:12px;color:var(--muted)">${u.role==='admin'?'Admin':'Menejer'}</div></div>
