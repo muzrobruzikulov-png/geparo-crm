@@ -147,6 +147,32 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
 #toast.show{opacity:1;transform:none}
 #toast.ok{background:var(--success)}#toast.err{background:var(--danger)}
 
+.nav-item .unread{margin-left:auto}
+.unread{background:var(--danger);color:#fff;border-radius:10px;font-size:11px;font-weight:700;padding:1px 7px;font-style:normal}
+.chat{display:grid;grid-template-columns:270px 1fr;background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;height:calc(100vh - 140px);min-height:420px}
+.chat-list{border-right:1px solid var(--border);overflow-y:auto;background:var(--cream)}
+.chat-item{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;border-bottom:1px solid var(--border)}
+.chat-item:hover{background:var(--tan)}
+.chat-item.on{background:#fff;box-shadow:inset 3px 0 0 var(--primary)}
+.chat-item .av{width:38px;height:38px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.chat-item .av.grp{background:var(--primary-dark)}
+.chat-item .meta{min-width:0;flex:1}
+.chat-item .nm{font-weight:700;font-size:13px}
+.chat-item .lp{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.chat-head{padding:14px 18px;border-bottom:1px solid var(--border);font-weight:700}
+.chat-msgs{flex:1;overflow-y:auto;padding:16px 18px;background:var(--bg)}
+.msg{max-width:72%;margin-bottom:8px;display:flex;flex-direction:column;align-items:flex-start}
+.msg.me{margin-left:auto;align-items:flex-end}
+.bubble{padding:8px 12px;border-radius:14px;background:#fff;border:1px solid var(--border);white-space:pre-wrap;word-break:break-word;line-height:1.4}
+.msg.me .bubble{background:var(--primary);color:#fff;border-color:var(--primary)}
+.msg .who{font-size:11px;color:var(--primary-dark);margin:0 4px 2px;font-weight:700}
+.msg .tm{font-size:10px;color:var(--muted);margin:2px 4px 0}
+.msg.pending .bubble{opacity:.6}
+.dday{text-align:center;font-size:11px;color:var(--muted);margin:10px 0;font-weight:600}
+.chat-input{display:flex;gap:8px;padding:12px;border-top:1px solid var(--border);align-items:flex-end;background:#fff}
+.chat-input textarea{flex:1;resize:none;max-height:120px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);font:inherit;outline:none;color:var(--text)}
+.chat-input textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(148,103,63,.15)}
 .bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
 .bgsw{height:74px;border:2px solid var(--border);border-radius:12px;cursor:pointer;position:relative;font-weight:600;font-size:12px;color:var(--text);display:flex;align-items:flex-end;padding:6px;text-align:left;font-family:inherit;transition:.15s;overflow:hidden}
 .bgsw span{background:rgba(255,255,255,.88);padding:1px 7px;border-radius:6px}
@@ -187,6 +213,10 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @media(max-width:800px){
+ .chat{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:calc(100vh - 110px)}
+ .chat-list{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border)}
+ .chat-item{flex-shrink:0;border-bottom:0;border-right:1px solid var(--border)}
+ .chat-item .lp{display:none}.chat-item.on{box-shadow:inset 0 -3px 0 var(--primary)}.msg{max-width:88%}
  .sidebar{width:60px}.sidebar .brand b,.sidebar .brand small,.nav-item span,.who div,.btn-logout,.side-sync span{display:none}
  .nav-item{justify-content:center}.side-sync{justify-content:center}
  .main{margin-left:60px}.page-body{padding:14px}.grid2{grid-template-columns:1fr}
@@ -226,6 +256,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
       <div class="nav-item" id="nav-dashboard" onclick="showView('dashboard')">📊 <span>Dashboard</span></div>
       <div class="nav-item" id="nav-kanban" onclick="showView('kanban')">🗂️ <span>Voronka</span></div>
       <div class="nav-item" id="nav-clients" onclick="showView('clients')">👥 <span>Mijozlar</span></div>
+      <div class="nav-item" id="nav-chat" onclick="showView('chat')">💬 <span>Chat</span><b class="unread hidden" id="chatBadge"></b></div>
       <div class="nav-item" id="nav-settings" onclick="showView('settings')">⚙️ <span>Sozlamalar</span></div>
     </nav>
     <div class="side-sync"><span id="syncInfo"><i class="dot"></i>Ulangan</span><button class="btn btn-secondary btn-sm" title="Yangilash" onclick="syncNow(false)">⟳</button></div>
@@ -271,6 +302,11 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
           <div class="more hidden" id="moreBox"><button class="btn btn-secondary" onclick="limit+=100;renderClients()">Yana ko'rsatish</button></div>
         </div>
       </div>
+    </section>
+
+    <section id="view-chat" class="view hidden">
+      <div class="page-header"><h1>Chat</h1><span style="color:var(--muted);font-size:13px">Jamoa bilan yozishmalar</span></div>
+      <div class="page-body"><div class="chat" id="chatBox"></div></div>
     </section>
 
     <section id="view-settings" class="view hidden">
@@ -366,7 +402,7 @@ let toastT;
 function toast(m,t='ok'){const e=$('toast');e.textContent=m;e.className='show '+t;clearTimeout(toastT);toastT=setTimeout(()=>e.className='',3200)}
 
 /* ---------- STATE & API ---------- */
-const S={clients:new Map(),users:[],products:[],since:0};
+const S={clients:new Map(),users:[],products:[],since:0,msgs:new Map(),msgSince:0,chatUsers:[]};
 let me=null,view='dashboard',TOKEN=localStorage.getItem('geparo_token')||'',pending=0,syncing=false;
 const isAdmin=()=>me&&me.role==='admin';
 
@@ -392,6 +428,8 @@ function applySync(j){
   j.clients.forEach(c=>{changed=true;if(c.deleted)S.clients.delete(c.id);else S.clients.set(c.id,c)});
   if(j.ids){const set=new Set(j.ids);for(const id of [...S.clients.keys()])if(!set.has(id)){S.clients.delete(id);changed=true}}
   S.users=j.users;S.products=j.products;S.since=Math.max(0,j.now-10000);
+  if(j.chatUsers)S.chatUsers=j.chatUsers;
+  if(j.messages)applyMessages(j.messages,!READ);
   return changed;
 }
 function setStatus(ok){
@@ -400,7 +438,7 @@ function setStatus(ok){
 async function syncNow(silent){
   if(syncing||!me)return;syncing=true;
   try{
-    const j=await api('sync',{since:S.since});
+    const j=await api('sync',{since:S.since,msgSince:S.msgSince});
     const changed=applySync(j);setStatus(true);
     if(changed||!silent){fillUserSelects();refresh()}
     if(!silent)toast("Yangilandi");
@@ -423,11 +461,11 @@ async function doLogin(){
   finally{$('loginBtn').disabled=false}
 }
 async function start(){
-  const j=await api('sync',{since:0});
-  S.clients.clear();me=j.me;applySync(j);setStatus(true);loadBg();initApp();
+  const j=await api('sync',{since:0,msgSince:0});
+  S.clients.clear();S.msgs.clear();S.msgSince=0;READ=null;chatBuilt=false;me=j.me;applySync(j);initRead();updateBadge();setStatus(true);loadBg();initApp();
 }
 function logout(expired){
-  me=null;TOKEN='';localStorage.removeItem('geparo_token');S.clients.clear();sel.clear();document.documentElement.style.removeProperty('--app-bg');
+  me=null;TOKEN='';localStorage.removeItem('geparo_token');S.clients.clear();S.msgs.clear();S.msgSince=0;READ=null;chatBuilt=false;document.title='GEPARO';sel.clear();document.documentElement.style.removeProperty('--app-bg');
   $('app').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('loginPass').value='';
   $('loginErr').textContent=expired===true?"Seans tugadi, qaytadan kiring":'';
 }
@@ -457,7 +495,7 @@ function showView(v){
   document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active'));
   $('view-'+v).classList.remove('hidden');$('nav-'+v).classList.add('active');refresh();
 }
-function refresh(){({dashboard:renderDashboard,kanban:renderKanban,clients:renderClients,settings:renderSettings})[view]()}
+function refresh(){({dashboard:renderDashboard,kanban:renderKanban,clients:renderClients,chat:renderChat,settings:renderSettings})[view]()}
 const allClients=()=>[...S.clients.values()];
 
 /* ---------- DASHBOARD ---------- */
@@ -811,6 +849,93 @@ async function doImport(){
   }catch(e){toast(e.message,'err')}
   finally{$('impGo').textContent='Import qilish';$('impGo').disabled=false}
 }
+
+/* ---------- CHAT ---------- */
+let READ=null,chatConv='all',chatBuilt=false,tmpN=0,polling=false;
+const saveRead=()=>{try{localStorage.setItem('geparo_read_'+me.id,JSON.stringify(READ))}catch{}};
+const msgConv=m=>m.to==='all'?'all':(m.from===me.id?m.to:m.from);
+const chatUser=id=>S.chatUsers.find(u=>u.id===id);
+const convName=id=>id==='all'?'Umumiy chat':((chatUser(id)||{}).name||'Foydalanuvchi');
+const convMsgs=id=>[...S.msgs.values()].filter(m=>msgConv(m)===id).sort((a,b)=>a.ts-b.ts);
+function initRead(){
+  try{READ=JSON.parse(localStorage.getItem('geparo_read_'+me.id)||'null')}catch{READ=null}
+  if(!READ){READ={};S.msgs.forEach(m=>{const c=msgConv(m);READ[c]=Math.max(READ[c]||0,m.ts)});saveRead()}
+}
+function unreadOf(id){const r=(READ&&READ[id])||0;let n=0;S.msgs.forEach(m=>{if(m.from!==me.id&&msgConv(m)===id&&m.ts>r)n++});return n}
+function updateBadge(){
+  if(!me||!READ)return;
+  const ids=['all',...S.chatUsers.filter(u=>u.id!==me.id).map(u=>u.id)];
+  const n=ids.reduce((s,id)=>s+unreadOf(id),0);
+  const b=$('chatBadge');b.textContent=n>99?'99+':n;b.classList.toggle('hidden',!n);
+  document.title=n?`(${n}) GEPARO`:'GEPARO';
+}
+function applyMessages(list,silent){
+  if(!list||!list.length)return;
+  const fresh=[];
+  list.forEach(m=>{if(!S.msgs.has(m.id))fresh.push(m);S.msgs.set(m.id,m);if(m.ts>S.msgSince)S.msgSince=m.ts});
+  fresh.filter(m=>m.from===me.id).forEach(m=>{[...S.msgs.values()].forEach(t=>{if(t.pending&&t.to===m.to&&t.text===m.text)S.msgs.delete(t.id)})});
+  if(!silent&&READ)fresh.filter(m=>m.from!==me.id).forEach(m=>{
+    if(!(view==='chat'&&msgConv(m)===chatConv&&!document.hidden))
+      toast('💬 '+(m.to==='all'?'Umumiy · ':'')+convName(m.from)+': '+m.text.slice(0,60));
+  });
+  updateBadge();if(view==='chat')updateChat();
+}
+const hhmm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+function dayLabel(d){
+  const t=new Date(),y=new Date(Date.now()-864e5),same=(a,b)=>a.toDateString()===b.toDateString();
+  return same(d,t)?'Bugun':same(d,y)?'Kecha':fdate(d.getTime());
+}
+function renderChat(){
+  if(!chatBuilt||!$('chatText')){
+    $('chatBox').innerHTML=`<div class="chat-list" id="chatList"></div><div class="chat-main"><div class="chat-head" id="chatHead"></div><div class="chat-msgs" id="chatMsgs"></div>
+      <div class="chat-input"><textarea id="chatText" rows="1" maxlength="1000" placeholder="Xabar yozing..." title="Enter — yuborish, Shift+Enter — yangi qator" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}"></textarea>
+      <button class="btn btn-primary" onclick="sendChat()">Yuborish</button></div></div>`;
+    chatBuilt=true;
+  }
+  updateChat();pollChat();
+}
+function updateChat(){if(view!=='chat'||!$('chatList'))return;updateChatList();updateChatMsgs()}
+function updateChatList(){
+  const last=id=>{const l=convMsgs(id);return l[l.length-1]};
+  const others=S.chatUsers.filter(u=>u.id!==me.id).map(u=>({id:u.id,name:u.name+(u.role==='admin'?' (admin)':''),l:last(u.id)}))
+    .sort((a,b)=>((b.l&&b.l.ts)||0)-((a.l&&a.l.ts)||0)||a.name.localeCompare(b.name));
+  const items=[{id:'all',name:'Umumiy chat',l:last('all'),grp:true},...others];
+  $('chatList').innerHTML=items.map(c=>{const n=unreadOf(c.id),l=c.l;
+    return `<div class="chat-item ${c.id===chatConv?'on':''}" onclick="selectConv('${c.id}')"><div class="av ${c.grp?'grp':''}">${c.grp?'👥':esc(c.name.charAt(0).toUpperCase())}</div>
+      <div class="meta"><div class="nm">${esc(c.name)}</div><div class="lp">${l?esc((l.from===me.id?'Siz: ':(c.grp?convName(l.from)+': ':''))+l.text):'Xabar yo\'q'}</div></div>${n?`<b class="unread">${n}</b>`:''}</div>`}).join('');
+  $('chatHead').textContent=convName(chatConv);
+}
+function updateChatMsgs(){
+  const box=$('chatMsgs');if(!box)return;
+  const atBottom=box.dataset.conv!==chatConv||box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  const list=convMsgs(chatConv);let html='',day='';
+  list.forEach(m=>{
+    const d=new Date(m.ts),dl=dayLabel(d),mine=m.from===me.id;
+    if(dl!==day){html+=`<div class="dday">${dl}</div>`;day=dl}
+    html+=`<div class="msg ${mine?'me':''} ${m.pending?'pending':''}">${!mine&&chatConv==='all'?`<div class="who">${esc(convName(m.from))}</div>`:''}<div class="bubble">${esc(m.text)}</div><div class="tm">${hhmm(d)}${m.pending?' · yuborilmoqda':''}</div></div>`;
+  });
+  box.innerHTML=html||'<div class="empty">Hali xabar yo\'q. Birinchi bo\'lib yozing 👋</div>';
+  box.dataset.conv=chatConv;if(atBottom)box.scrollTop=box.scrollHeight;
+  if(!document.hidden&&READ){
+    const l=list.filter(m=>m.from!==me.id).pop();
+    if(l&&(READ[chatConv]||0)<l.ts){READ[chatConv]=l.ts;saveRead();updateBadge();updateChatList()}
+  }
+}
+function selectConv(id){chatConv=id;updateChat();const t=$('chatText');if(t)t.focus()}
+async function sendChat(){
+  const ta=$('chatText'),text=ta.value.trim();if(!text)return;
+  const to=chatConv,tmp={id:'t'+(++tmpN),ts:Date.now(),from:me.id,to,text,pending:true};
+  S.msgs.set(tmp.id,tmp);ta.value='';ta.style.height='auto';updateChat();
+  try{const j=await api('sendMessage',{to,text});S.msgs.delete(tmp.id);S.msgs.set(j.message.id,j.message)}
+  catch(e){S.msgs.delete(tmp.id);ta.value=text;toast(e.message,'err')}
+  updateChat();
+}
+async function pollChat(){
+  if(polling||!me)return;polling=true;
+  try{const j=await api('getMessages',{since:S.msgSince});applyMessages(j.messages)}catch(e){}finally{polling=false}
+}
+setInterval(()=>{if(me&&!document.hidden&&view==='chat')pollChat()},6000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&view==='chat')updateChatMsgs()});
 
 /* ---------- ORQA FON ---------- */
 const LEAF="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M14 40c0-10 7-17 20-18-1 12-8 20-18 20-1 0-2 0-2-2z' fill='%23E6D2B8' fill-opacity='.6'/%3E%3C/svg%3E\") 0 0/64px 64px,#FAF5EE";
