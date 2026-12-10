@@ -147,6 +147,13 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
 #toast.show{opacity:1;transform:none}
 #toast.ok{background:var(--success)}#toast.err{background:var(--danger)}
 
+.fcount{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 12px;border-bottom:1px solid var(--border)}
+.chip{border:1.5px solid var(--border);background:#fff;border-radius:20px;padding:4px 11px;font-size:12px;cursor:pointer;font-weight:600;transition:.15s}
+.chip b{margin-left:3px;opacity:.85}
+.chip.on{color:#fff}
+.chip:hover{filter:brightness(.96)}
+.toolbar .inp.search{flex:2;min-width:240px}
 #printArea{display:none}
 .pb{font-family:Georgia,'Times New Roman',serif;color:#2B1D12;display:flex;flex-direction:column;min-height:266mm;font-size:13pt}
 .pb-head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #94673F;padding-bottom:10px;margin-bottom:22px}
@@ -233,9 +240,8 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
 
     <section id="view-kanban" class="view hidden">
       <div class="page-header"><h1>Voronka</h1>
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><select class="inp admin-only hidden" id="kanbanUser" onchange="renderKanban()" style="width:auto"></select>
-        <button class="btn btn-primary" onclick="openClientModal()">+ Yangi mijoz</button></div></div>
-      <div class="page-body"><div class="board" id="board"></div></div>
+        <button class="btn btn-primary" onclick="openClientModal()">+ Yangi mijoz</button></div>
+      <div class="page-body"><div class="tbl-wrap" id="fbar-kanban" style="margin-bottom:14px"></div><div class="board" id="board"></div></div>
     </section>
 
     <section id="view-clients" class="view hidden">
@@ -244,11 +250,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
         <button class="btn btn-primary" onclick="openClientModal()">+ Yangi mijoz</button></div></div>
       <div class="page-body">
         <div class="tbl-wrap">
-          <div class="toolbar">
-            <input class="inp" id="fSearch" placeholder="Qidirish: ism, telefon, manzil..." oninput="onFilter()">
-            <select class="inp" id="fStage" onchange="onFilter()"></select>
-            <select class="inp admin-only hidden" id="fUser" onchange="onFilter()"></select>
-          </div>
+          <div id="fbar-clients"></div>
           <div class="bulk hidden" id="bulk">
             <b id="bulkCount"></b>
             <select class="inp" id="bulkUser"></select>
@@ -427,16 +429,17 @@ function initApp(){
   $('uAvatar').textContent=me.name.charAt(0).toUpperCase();$('uName').textContent=me.name;
   $('uRole').textContent=isAdmin()?'Administrator':'Menejer';
   document.querySelectorAll('.admin-only').forEach(e=>e.classList.toggle('hidden',!isAdmin()));
-  $('fStage').innerHTML='<option value="">Barcha bosqichlar</option>'+STAGES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  renderFilterBars();
   $('cStage').innerHTML=$('impStage').innerHTML=STAGES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
   fillUserSelects();showView('dashboard');
 }
 function ownerOptions(){return S.users.map(u=>`<option value="${u.id}">${esc(userLabel(u))}</option>`).join('')}
 function fillUserSelects(){
   if(!isAdmin())return;
+  idxVer++;
   const all='<option value="">Barcha menejerlar</option>'+ownerOptions();
-  [['fUser',all],['kanbanUser',all],['bulkUser',ownerOptions()],['cOwner',ownerOptions()],['impOwner',ownerOptions()]].forEach(([id,h])=>{
-    const el=$(id),v=el.value;el.innerHTML=h;if(v&&[...el.options].some(o=>o.value===v))el.value=v;
+  [['fu-clients',all],['fu-kanban',all],['bulkUser',ownerOptions()],['cOwner',ownerOptions()],['impOwner',ownerOptions()]].forEach(([id,h])=>{
+    const el=$(id);if(!el)return;const v=id.startsWith('fu-')?F.user:el.value;el.innerHTML=h;if(v&&[...el.options].some(o=>o.value===v))el.value=v;
   });
 }
 
@@ -468,12 +471,113 @@ function renderDashboard(){
     return `<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><span style="width:170px;font-size:13px">${s.name}</span><div style="flex:1;background:var(--tan);height:8px;border-radius:4px;overflow:hidden"><div style="width:${p}%;background:${s.dot};height:100%"></div></div><b style="width:40px;text-align:right">${n}</b></div>`}).join('');
 }
 
+/* ---------- QIDIRUV VA FILTR ---------- */
+const F={q:'',stages:new Set(),user:''};
+let idxVer=0;const IDX=new WeakMap();
+const CYR={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'x',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'i',ь:'',э:'e',ю:'yu',я:'ya',ў:'o',қ:'q',ғ:'g',ҳ:'h'};
+function norm(s){
+  return String(s??'').toLowerCase().replace(/[ʻʼ‘’`´'ʹ]/g,'').replace(/[а-яёўқғҳ]/g,c=>CYR[c]).replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+}
+function lev(a,b,max){
+  const m=a.length,n=b.length;if(Math.abs(m-n)>max)return max+1;
+  let prev=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){
+    const cur=[i];let min=i;
+    for(let j=1;j<=n;j++){const v=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));cur[j]=v;if(v<min)min=v}
+    if(min>max)return max+1;prev=cur;
+  }
+  return prev[n];
+}
+function searchIdx(x){
+  const k=x.updatedAt+'|'+x.userId+'|'+idxVer,hit=IDX.get(x);
+  if(hit&&hit.k===k)return hit.ix;
+  const u=userById(x.userId),prod=(x.products||[]).map(p=>p.name).join(' ');
+  const text=norm([x.name,x.address,x.diseaseType,x.notes,stage(x.stage).name,u&&u.name,prod,fdate(x.createdAt)].join(' '));
+  const ix={words:[...new Set(text.split(' ').filter(Boolean))],nameWords:norm(x.name).split(' '),phone:String(x.phone).replace(/\D/g,''),
+    nums:[x.finalPrice,x.subtotal,x.discount].filter(Boolean).map(String)};
+  IDX.set(x,{k,ix});return ix;
+}
+function scoreClient(x,tokens,digitsQ){
+  const ix=searchIdx(x);
+  if(digitsQ){
+    const ph=ix.phone,len=digitsQ.length;
+    if(ph.includes(digitsQ))return 100+(ph.endsWith(digitsQ)?10:0);
+    if(len>=6)for(let i=0;i+len<=ph.length;i++)if(lev(ph.substr(i,len),digitsQ,1)<=1)return 40;
+    return ix.nums.some(n=>n.includes(digitsQ))?50:0;
+  }
+  let total=0;
+  for(const t of tokens){
+    let best=0;
+    if(/^\d+$/.test(t)){
+      if(t.length>=2&&ix.phone.includes(t))best=70;
+      else if(ix.words.some(w=>w===t||(t.length>=3&&w.startsWith(t))))best=60;
+      else if(t.length>=3&&ix.nums.some(n=>n.includes(t)))best=40;
+    }else{
+      const md=t.length>=6?2:(t.length>=4?1:0);
+      for(const w of ix.words){
+        let s=0;
+        if(w===t)s=100;else if(w.startsWith(t))s=80;else if(t.length>=3&&w.includes(t))s=55;
+        else if(md){
+          const d=lev(w,t,md);
+          if(d<=md)s=40-d*5;
+          else if(w.length>t.length){const dp=lev(w.slice(0,t.length),t,1);if(dp<=1)s=25-dp*5}
+        }
+        if(s>best)best=s;if(best>=100)break;
+      }
+      if(best&&ix.nameWords.some(w=>w===t||w.startsWith(t)))best+=15;
+    }
+    if(!best)return 0;
+    total+=best;
+  }
+  return total;
+}
+function results(){
+  let c=allClients();
+  if(F.user)c=c.filter(x=>x.userId===F.user);
+  const raw=F.q.trim();let base=null;
+  if(raw){
+    const dq=raw.replace(/[\s+\-().]/g,''),digitsQ=/^[\d\s+\-().]+$/.test(raw)&&/^\d{3,}$/.test(dq)?dq:null,tokens=norm(raw).split(' ').filter(Boolean);
+    if(digitsQ||tokens.length){
+      const r=[];c.forEach(x=>{const s=scoreClient(x,tokens,digitsQ);if(s>0)r.push([s,x])});
+      r.sort((a,b)=>b[0]-a[0]||b[1].createdAt-a[1].createdAt);base=r.map(p=>p[1]);
+    }
+  }
+  if(!base)base=c.sort((a,b)=>b.createdAt-a.createdAt);
+  return {base,list:F.stages.size?base.filter(x=>F.stages.has(x.stage)):base};
+}
+const filtered=()=>results().list;
+function filterBarHtml(v){
+  return `<div class="toolbar"><input class="inp search" id="fq-${v}" autocomplete="off" placeholder="Qidirish: ism, telefon, manzil, izoh... (xato yozsangiz ham topadi)" value="${esc(F.q)}" oninput="onSearch(this.value)">
+    ${isAdmin()?`<select class="inp" id="fu-${v}" onchange="onUserFilter(this.value)"></select>`:''}
+    <button class="btn btn-secondary btn-sm" onclick="clearFilters()">Tozalash</button><span class="fcount" id="fcount-${v}"></span></div><div class="chips" id="fchips-${v}"></div>`;
+}
+function renderFilterBars(){
+  ['kanban','clients'].forEach(v=>{$('fbar-'+v).innerHTML=filterBarHtml(v)});
+  fillUserSelects();
+}
+function updateChips(base,n){
+  const cnt={};base.forEach(x=>{cnt[x.stage]=(cnt[x.stage]||0)+1});
+  const el=$('fchips-'+view);
+  if(el)el.innerHTML=STAGES.map(s=>{const on=F.stages.has(s.id);
+    return `<button class="chip ${on?'on':''}" style="${on?`background:${s.dot};border-color:${s.dot}`:`border-color:${s.dot};color:${s.color}`}" onclick="toggleStage(${s.id})">${s.name} <b>${cnt[s.id]||0}</b></button>`}).join('');
+  const c=$('fcount-'+view),total=allClients().length;
+  if(c)c.textContent=(F.q.trim()||F.stages.size||F.user)?`Topildi: ${n} / ${total}`:`Jami: ${total}`;
+}
+let searchT;
+function onSearch(v){
+  F.q=v;['kanban','clients'].forEach(n=>{const e=$('fq-'+n);if(e&&e.value!==v)e.value=v});
+  clearTimeout(searchT);searchT=setTimeout(()=>{limit=100;refresh()},150);
+}
+function onUserFilter(v){F.user=v;['kanban','clients'].forEach(n=>{const e=$('fu-'+n);if(e)e.value=v});limit=100;refresh()}
+function toggleStage(id){F.stages.has(id)?F.stages.delete(id):F.stages.add(id);limit=100;refresh()}
+function clearFilters(){F.q='';F.user='';F.stages.clear();renderFilterBars();limit=100;refresh()}
+
 /* ---------- KANBAN ---------- */
 function renderKanban(){
-  const f=isAdmin()?$('kanbanUser').value:'';
-  const c=allClients().filter(x=>!f||x.userId===f);
-  $('board').innerHTML=STAGES.map(s=>{
-    const list=c.filter(x=>x.stage===s.id).sort((a,b)=>b.createdAt-a.createdAt),shown=list.slice(0,60);
+  const {base,list:c}=results();updateChips(base,c.length);
+  const cols=STAGES.filter(s=>!F.stages.size||F.stages.has(s.id));
+  $('board').innerHTML=cols.map(s=>{
+    const list=c.filter(x=>x.stage===s.id),shown=list.slice(0,60);
     return `<div class="col" data-stage="${s.id}">
       <div class="col-h" style="background:${s.bg};color:${s.color}"><span>${s.name}</span><span class="cnt">${list.length}</span></div>
       <div class="col-b">${shown.map(x=>{const u=isAdmin()?userById(x.userId):null;
@@ -497,17 +601,9 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 
 /* ---------- CLIENTS TABLE ---------- */
 let limit=100;const sel=new Set();
-function filtered(){
-  let c=allClients();
-  const q=$('fSearch').value.trim().toLowerCase(),st=$('fStage').value,u=isAdmin()?$('fUser').value:'';
-  if(q)c=c.filter(x=>[x.name,x.phone,x.address,x.diseaseType].some(v=>(v||'').toLowerCase().includes(q)));
-  if(st)c=c.filter(x=>x.stage===+st);
-  if(u)c=c.filter(x=>x.userId===u);
-  return c.sort((a,b)=>b.createdAt-a.createdAt);
-}
-function onFilter(){limit=100;renderClients()}
 function renderClients(){
-  const c=filtered(),shown=c.slice(0,limit),adm=isAdmin();
+  const {base,list:c}=results();updateChips(base,c.length);
+  const shown=c.slice(0,limit),adm=isAdmin();
   $('clientsBody').innerHTML=shown.length?shown.map((x,i)=>{const s=stage(x.stage),u=userById(x.userId);
     return `<tr class="${sel.has(x.id)?'sel':''}">${adm?`<td><input type="checkbox" ${sel.has(x.id)?'checked':''} onchange="toggleSel('${x.id}',this.checked)"></td>`:''}<td style="color:var(--muted)">${i+1}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.phone)}</td><td>${esc(x.address)||'—'}</td><td>${esc(x.diseaseType)||'—'}</td><td style="color:var(--success);font-weight:700;white-space:nowrap">${x.finalPrice?money(x.finalPrice):'—'}</td><td><span class="badge" style="background:${s.bg};color:${s.color}">${s.name}</span></td>${adm?`<td>${u?esc(userLabel(u)):'—'}</td>`:''}<td style="color:var(--muted)">${fdate(x.createdAt)}</td><td style="white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="openDetail('${x.id}')">Ko'rish</button> <button class="btn btn-secondary btn-sm" onclick="printBlank('${x.id}')">Blanka</button> <button class="btn btn-secondary btn-sm" onclick="openClientModal('${x.id}')">Tahrir</button> <button class="btn btn-danger btn-sm" onclick="delClient('${x.id}')">O'chirish</button></td></tr>`}).join('')
    :`<tr><td colspan="11" class="empty">Mijozlar topilmadi</td></tr>`;
