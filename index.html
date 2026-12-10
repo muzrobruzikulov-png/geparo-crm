@@ -180,6 +180,14 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
 .bgsw.on{border-color:var(--primary);box-shadow:0 0 0 3px rgba(148,103,63,.25)}
 .bgsw.imgsw input{display:none}
 .bgsw.custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.dbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 16px 10px}
+.dbar .dl{font-size:12px;font-weight:700;color:var(--muted);margin-right:2px}
+.pchip{border:1px solid var(--border);background:#fff;border-radius:16px;padding:3px 10px;font-size:12px;cursor:pointer;font-weight:600;color:var(--text);font-family:inherit}
+.pchip:hover{background:var(--tan)}
+.pchip.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.dbar input[type=date],.dbar select{padding:4px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:12px;background:#fff;color:var(--text)}
+.csm{font-weight:600;opacity:.85;font-size:11px}
+.csum{display:block;font-size:11px;font-weight:600;opacity:.85;margin-top:1px}
 .fcount{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 12px;border-bottom:1px solid var(--border)}
 .chip{border:1.5px solid var(--border);background:#fff;border-radius:20px;padding:4px 11px;font-size:12px;cursor:pointer;font-weight:600;transition:.15s}
@@ -517,7 +525,8 @@ function renderDashboard(){
 }
 
 /* ---------- QIDIRUV VA FILTR ---------- */
-const F={q:'',stages:new Set(),user:''};
+const F={q:'',stages:new Set(),user:'',from:'',to:'',preset:'all',dm:'created'};
+const num=n=>Math.round(n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 let idxVer=0;const IDX=new WeakMap();
 const CYR={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'x',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'i',ь:'',э:'e',ю:'yu',я:'ya',ў:'o',қ:'q',ғ:'g',ҳ:'h'};
 function norm(s){
@@ -579,6 +588,11 @@ function scoreClient(x,tokens,digitsQ){
 function results(){
   let c=allClients();
   if(F.user)c=c.filter(x=>x.userId===F.user);
+  if(F.from||F.to){
+    let f=F.from,t=F.to;if(f&&t&&f>t)[f,t]=[t,f];
+    const lo=f?new Date(f+'T00:00:00').getTime():-Infinity,hi=t?new Date(t+'T23:59:59.999').getTime():Infinity;
+    c=c.filter(x=>{const t=F.dm==='updated'?x.updatedAt:x.createdAt;return t>=lo&&t<=hi});
+  }
   const raw=F.q.trim();let base=null;
   if(raw){
     const dq=raw.replace(/[\s+\-().]/g,''),digitsQ=/^[\d\s+\-().]+$/.test(raw)&&/^\d{3,}$/.test(dq)?dq:null,tokens=norm(raw).split(' ').filter(Boolean);
@@ -594,19 +608,20 @@ const filtered=()=>results().list;
 function filterBarHtml(v){
   return `<div class="toolbar"><input class="inp search" id="fq-${v}" autocomplete="off" placeholder="Qidirish: ism, telefon, manzil, izoh... (xato yozsangiz ham topadi)" value="${esc(F.q)}" oninput="onSearch(this.value)">
     ${isAdmin()?`<select class="inp" id="fu-${v}" onchange="onUserFilter(this.value)"></select>`:''}
-    <button class="btn btn-secondary btn-sm" onclick="clearFilters()">Tozalash</button><span class="fcount" id="fcount-${v}"></span></div><div class="chips" id="fchips-${v}"></div>`;
+    <button class="btn btn-secondary btn-sm" onclick="clearFilters()">Tozalash</button><span class="fcount" id="fcount-${v}"></span></div><div class="dbar" id="fdate-${v}"></div><div class="chips" id="fchips-${v}"></div>`;
 }
 function renderFilterBars(){
   ['kanban','clients'].forEach(v=>{$('fbar-'+v).innerHTML=filterBarHtml(v)});
-  fillUserSelects();
+  renderDateRows();fillUserSelects();
 }
 function updateChips(base,n){
-  const cnt={};base.forEach(x=>{cnt[x.stage]=(cnt[x.stage]||0)+1});
+  const cnt={},sm={};base.forEach(x=>{cnt[x.stage]=(cnt[x.stage]||0)+1;sm[x.stage]=(sm[x.stage]||0)+(x.finalPrice||0)});
   const el=$('fchips-'+view);
   if(el)el.innerHTML=STAGES.map(s=>{const on=F.stages.has(s.id);
-    return `<button class="chip ${on?'on':''}" style="${on?`background:${s.dot};border-color:${s.dot}`:`border-color:${s.dot};color:${s.color}`}" onclick="toggleStage(${s.id})">${s.name} <b>${cnt[s.id]||0}</b></button>`}).join('');
-  const c=$('fcount-'+view),total=allClients().length;
-  if(c)c.textContent=(F.q.trim()||F.stages.size||F.user)?`Topildi: ${n} / ${total}`:`Jami: ${total}`;
+    return `<button class="chip ${on?'on':''}" style="${on?`background:${s.dot};border-color:${s.dot}`:`border-color:${s.dot};color:${s.color}`}" onclick="toggleStage(${s.id})">${s.name} <b>${cnt[s.id]||0}</b> <span class="csm">(${num(sm[s.id])})</span></button>`}).join('');
+  const c=$('fcount-'+view),total=allClients().length,lst=F.stages.size?base.filter(x=>F.stages.has(x.stage)):base;
+  const sum=lst.reduce((a,x)=>a+(x.finalPrice||0),0);
+  if(c)c.textContent=((F.q.trim()||F.stages.size||F.user||F.from||F.to)?`Topildi: ${n} / ${total}`:`Jami: ${total}`)+` · Summa: ${money(sum)}`;
 }
 let searchT;
 function onSearch(v){
@@ -615,7 +630,28 @@ function onSearch(v){
 }
 function onUserFilter(v){F.user=v;['kanban','clients'].forEach(n=>{const e=$('fu-'+n);if(e)e.value=v});limit=100;refresh()}
 function toggleStage(id){F.stages.has(id)?F.stages.delete(id):F.stages.add(id);limit=100;refresh()}
-function clearFilters(){F.q='';F.user='';F.stages.clear();renderFilterBars();limit=100;refresh()}
+function clearFilters(){F.q='';F.user='';F.stages.clear();F.from='';F.to='';F.preset='all';renderFilterBars();limit=100;refresh()}
+const PRESETS=[['all','Hammasi'],['today','Bugun'],['yesterday','Kecha'],['7','7 kun'],['30','30 kun'],['month','Shu oy'],['lastmonth',"O'tgan oy"],['custom','Boshqa davr']];
+const ds=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function presetRange(p){
+  const t=new Date();t.setHours(0,0,0,0);const d=n=>{const x=new Date(t);x.setDate(x.getDate()+n);return x};
+  if(p==='today')return [ds(t),ds(t)];
+  if(p==='yesterday')return [ds(d(-1)),ds(d(-1))];
+  if(p==='7')return [ds(d(-6)),ds(t)];
+  if(p==='30')return [ds(d(-29)),ds(t)];
+  if(p==='month')return [ds(new Date(t.getFullYear(),t.getMonth(),1)),ds(t)];
+  if(p==='lastmonth')return [ds(new Date(t.getFullYear(),t.getMonth()-1,1)),ds(new Date(t.getFullYear(),t.getMonth(),0))];
+  return ['',''];
+}
+function renderDateRows(){
+  const h=`<span class="dl">Davr:</span>${PRESETS.map(([id,n])=>`<button class="pchip ${F.preset===id?'on':''}" onclick="setPreset('${id}')">${n}</button>`).join('')}
+    <input type="date" value="${F.from}" onchange="setDates(this.value,null)" title="dan"><span style="color:var(--muted)">—</span><input type="date" value="${F.to}" onchange="setDates(null,this.value)" title="gacha">
+    <select onchange="setDateMode(this.value)" title="Qaysi sana bo'yicha"><option value="created" ${F.dm==='created'?'selected':''}>Qo'shilgan sana</option><option value="updated" ${F.dm==='updated'?'selected':''}>Oxirgi o'zgarish</option></select>`;
+  ['kanban','clients'].forEach(v=>{const e=$('fdate-'+v);if(e)e.innerHTML=h});
+}
+function setPreset(p){F.preset=p;if(p!=='custom')[F.from,F.to]=presetRange(p);renderDateRows();limit=100;refresh()}
+function setDates(a,b){if(a!==null)F.from=a;if(b!==null)F.to=b;F.preset=(F.from||F.to)?'custom':'all';renderDateRows();limit=100;refresh()}
+function setDateMode(m){F.dm=m;limit=100;refresh()}
 
 /* ---------- KANBAN ---------- */
 function renderKanban(){
@@ -624,7 +660,7 @@ function renderKanban(){
   $('board').innerHTML=cols.map(s=>{
     const list=c.filter(x=>x.stage===s.id),shown=list.slice(0,60);
     return `<div class="col" data-stage="${s.id}">
-      <div class="col-h" style="background:${s.bg};color:${s.color}"><span>${s.name}</span><span class="cnt">${list.length}</span></div>
+      <div class="col-h" style="background:${s.bg};color:${s.color}"><span>${s.name}<span class="csum">(${num(list.reduce((a,x)=>a+(x.finalPrice||0),0))})</span></span><span class="cnt">${list.length}</span></div>
       <div class="col-b">${shown.map(x=>{const u=isAdmin()?userById(x.userId):null;
         return `<div class="card" draggable="true" data-id="${x.id}"><div class="nm">${esc(x.name)}</div><div class="ph">${esc(x.phone)}</div>${x.finalPrice?`<div class="pr">${money(x.finalPrice)}</div>`:''}${u?`<div class="us">${esc(userLabel(u))}</div>`:''}</div>`}).join('')||'<div class="empty">Bo\'sh</div>'}
         ${list.length>shown.length?`<div class="empty">... yana ${list.length-shown.length} ta (Mijozlar bo'limida)</div>`:''}</div></div>`}).join('');
