@@ -152,6 +152,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
 .bgsw span{background:rgba(255,255,255,.88);padding:1px 7px;border-radius:6px}
 .bgsw:hover{border-color:#C9B49B}
 .bgsw.on{border-color:var(--primary);box-shadow:0 0 0 3px rgba(148,103,63,.25)}
+.bgsw.imgsw input{display:none}
 .bgsw.custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .fcount{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 12px;border-bottom:1px solid var(--border)}
@@ -827,14 +828,64 @@ const BGS=[
   {id:'lav',name:'Lavanda',css:'linear-gradient(135deg,#F4F0FA,#E2DAF1)'}
 ];
 const bgCss=v=>{const b=BGS.find(x=>x.id===v);return b?b.css:(/^#[0-9a-f]{6}$/i.test(v||'')?v:BGS[0].css)};
-function applyBg(v){document.documentElement.style.setProperty('--app-bg',bgCss(v))}
+const imgCss=d=>`url(${d}) center/cover fixed`;
+const bgCache=()=>{try{return JSON.parse(localStorage.getItem('geparo_bgimg_'+me.id)||'null')}catch{return null}};
+function applyBg(v){
+  const root=document.documentElement;
+  if(/^img-/.test(v||'')){
+    const c=bgCache();
+    if(c&&c.v===v){root.style.setProperty('--app-bg',imgCss(c.d));return}
+    root.style.setProperty('--app-bg',BGS[0].css);loadBgImage();return;
+  }
+  root.style.setProperty('--app-bg',bgCss(v));
+}
+async function loadBgImage(){
+  try{
+    const j=await api('getBgImage');
+    try{localStorage.setItem('geparo_bgimg_'+me.id,JSON.stringify({v:j.bg,d:j.data}))}catch{}
+    if((me.bg||'')===j.bg){document.documentElement.style.setProperty('--app-bg',imgCss(j.data));if(view==='settings')renderSettings()}
+  }catch(e){}
+}
+function shrinkImage(file,maxLen){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      let scale=Math.min(1,1600/Math.max(img.width,img.height)),q=0.78;
+      for(let i=0;i<10;i++){
+        const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        const d=c.toDataURL('image/jpeg',q);
+        if(d.length<=maxLen)return res(d);
+        if(q>0.5)q-=0.1;else scale*=0.8;
+      }
+      rej(new Error("Rasm juda katta, boshqasini tanlang"));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("Rasmni o'qib bo'lmadi, JPG yoki PNG tanlang"))};
+    img.src=url;
+  });
+}
+async function pickBgImage(inp){
+  const f=inp.files[0];inp.value='';if(!f)return;
+  if(!/^image\//.test(f.type)){toast("Faqat rasm tanlang",'err');return}
+  try{
+    const data=await shrinkImage(f,280000);
+    document.documentElement.style.setProperty('--app-bg',imgCss(data));
+    const j=await api('saveBgImage',{data});
+    me.bg=j.bg;localStorage.setItem('geparo_bg_'+me.id,j.bg);
+    try{localStorage.setItem('geparo_bgimg_'+me.id,JSON.stringify({v:j.bg,d:data}))}catch{}
+    const u=S.users.find(x=>x.id===me.id);if(u)u.bg=j.bg;
+    if(view==='settings')renderSettings();
+    toast("Orqa fon saqlandi");
+  }catch(e){applyBg(me.bg||'default');toast(e.message,'err')}
+}
 function loadBg(){applyBg(me.bg||localStorage.getItem('geparo_bg_'+me.id)||'default')}
 function markBg(){
   const cur=me.bg||'default';
-  document.querySelectorAll('.bgsw[data-bg]').forEach(e=>e.classList.toggle('on',e.dataset.bg==='custom'?cur[0]==='#':e.dataset.bg===cur));
+  document.querySelectorAll('.bgsw[data-bg]').forEach(e=>e.classList.toggle('on',e.dataset.bg==='custom'?cur[0]==='#':e.dataset.bg==='img'?/^img-/.test(cur):e.dataset.bg===cur));
 }
 async function selectBg(v){
-  applyBg(v);me.bg=v;localStorage.setItem('geparo_bg_'+me.id,v);
+  applyBg(v);me.bg=v;localStorage.setItem('geparo_bg_'+me.id,v);localStorage.removeItem('geparo_bgimg_'+me.id);
   const u=S.users.find(x=>x.id===me.id);if(u)u.bg=v;
   markBg();
   try{await api('saveSettings',{bg:v});toast("Orqa fon saqlandi")}
@@ -849,9 +900,9 @@ function renderSettings(){
    <div class="fg"><label>Yangi parolni tasdiqlang</label><input type="password" id="pNew2"></div>
    <button class="btn btn-primary" onclick="changePass()">Saqlash</button></div>
    <div class="box"><h3>Ma'lumotlar</h3><p style="color:var(--muted);line-height:1.6">Barcha ma'lumotlar onlayn serverda (Google Sheet) saqlanadi va har 30 soniyada avtomatik yangilanadi. Istalgan qurilmadan o'z login-paroli bilan kirish mumkin.</p></div>`;
-  const cur=me.bg||'default',customHex=/^#[0-9a-f]{6}$/i.test(cur)?cur:'#f0e4d2';
-  h+=`<div class="box full"><h3>Orqa fon</h3><p style="color:var(--muted);margin-bottom:14px">O'zingizga yoqqan fonni tanlang. Bu faqat sizning akkauntingizga ta'sir qiladi va istalgan qurilmada saqlanib qoladi.</p>
-   <div class="bgs">${BGS.map(b=>`<button class="bgsw ${cur===b.id?'on':''}" data-bg="${b.id}" style="background:${esc(b.css)}" onclick="selectBg('${b.id}')"><span>${b.name}</span></button>`).join('')}
+  const cur=me.bg||'default',isImg=/^img-/.test(cur),ic=isImg?bgCache():null,customHex=/^#[0-9a-f]{6}$/i.test(cur)?cur:'#f0e4d2';
+  h+=`<div class="box full"><h3>Orqa fon</h3><p style="color:var(--muted);margin-bottom:14px">O'zingizga yoqqan fonni tanlang yoki galereyadan o'z rasmingizni qo'ying. Bu faqat sizning akkauntingizga ta'sir qiladi va istalgan qurilmada saqlanib qoladi.</p>
+   <div class="bgs"><label class="bgsw imgsw ${isImg?'on':''}" data-bg="img" style="background:${ic&&ic.v===cur?`url(${ic.d}) center/cover`:'#fff'}"><input type="file" accept="image/*" onchange="pickBgImage(this)"><span>📷 Galereyadan rasm</span></label>${BGS.map(b=>`<button class="bgsw ${cur===b.id?'on':''}" data-bg="${b.id}" style="background:${esc(b.css)}" onclick="selectBg('${b.id}')"><span>${b.name}</span></button>`).join('')}
    <label class="bgsw custom ${cur[0]==='#'?'on':''}" data-bg="custom" style="background:${cur[0]==='#'?cur:'conic-gradient(#F3DADA,#F0DFC4,#DDE9D0,#D9E6F5,#E2DAF1,#F3DADA)'}"><input type="color" value="${customHex}" oninput="applyBg(this.value)" onchange="selectBg(this.value)"><span>Boshqa rang</span></label></div></div>`;
   if(isAdmin()){
     h+=`<div class="box full"><h3>Foydalanuvchilar</h3>${S.users.map(u=>`
