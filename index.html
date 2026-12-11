@@ -305,7 +305,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
             <button class="btn btn-secondary btn-sm" onclick="clearSel()">Tanlovni bekor qilish</button>
           </div>
           <div class="scroll"><table>
-            <thead><tr><th class="admin-only hidden"><input type="checkbox" id="selAll" onchange="toggleAll(this.checked)" title="Filtrdagi hammasini tanlash"></th><th>#</th><th>Ism familiya</th><th>Telefon</th><th>Manzil</th><th>Kasallik</th><th>Narx</th><th>Bosqich</th><th class="admin-only hidden">Mas'ul</th><th>Sana</th><th></th></tr></thead>
+            <thead><tr><th class="admin-only hidden"><input type="checkbox" id="selAll" onchange="toggleAll(this.checked)" title="Filtrdagi hammasini tanlash"></th><th>#</th><th>Ism familiya</th><th>Telefon</th><th>Blanka №</th><th>Manzil</th><th>Kasallik</th><th>Narx</th><th>Bosqich</th><th class="admin-only hidden">Mas'ul</th><th>Sana</th><th></th></tr></thead>
             <tbody id="clientsBody"></tbody>
           </table></div>
           <div class="more hidden" id="moreBox"><button class="btn btn-secondary" onclick="limit+=100;renderClients()">Yana ko'rsatish</button></div>
@@ -335,7 +335,10 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
         <div class="fg"><label>Ism familiya *</label><input id="cName" placeholder="To'liq ism familiya"></div>
         <div class="fg"><label>Telefon raqami *</label><input id="cPhone" placeholder="+998 90 123 45 67"></div>
       </div>
-      <div class="fg"><label>Manzil</label><input id="cAddress" placeholder="Viloyat, tuman, ko'cha"></div>
+      <div class="grid2">
+        <div class="fg"><label>Manzil</label><input id="cAddress" placeholder="Viloyat, tuman, ko'cha"></div>
+        <div class="fg"><label>Blanka raqami</label><input id="cBlank" maxlength="40" placeholder="Masalan: 000123"></div>
+      </div>
       <div class="grid2">
         <div class="fg"><label>Kasallik turi</label><input id="cDisease" placeholder="Masalan: jigar yog'lanishi"></div>
         <div class="fg"><label>Voronka bosqichi</label><select id="cStage"></select></div>
@@ -549,9 +552,9 @@ function searchIdx(x){
   const k=x.updatedAt+'|'+x.userId+'|'+idxVer,hit=IDX.get(x);
   if(hit&&hit.k===k)return hit.ix;
   const u=userById(x.userId),prod=(x.products||[]).map(p=>p.name).join(' ');
-  const text=norm([x.name,x.address,x.diseaseType,x.notes,stage(x.stage).name,u&&u.name,prod,fdate(x.createdAt)].join(' '));
+  const text=norm([x.name,x.address,x.blankNo,x.diseaseType,x.notes,stage(x.stage).name,u&&u.name,prod,fdate(x.createdAt)].join(' '));
   const ix={words:[...new Set(text.split(' ').filter(Boolean))],nameWords:norm(x.name).split(' '),phone:String(x.phone).replace(/\D/g,''),
-    nums:[x.finalPrice,x.subtotal,x.discount].filter(Boolean).map(String)};
+    nums:[x.finalPrice,x.subtotal,x.discount,x.blankNo].filter(Boolean).map(v=>String(v).toLowerCase())};
   IDX.set(x,{k,ix});return ix;
 }
 function scoreClient(x,tokens,digitsQ){
@@ -691,8 +694,8 @@ function renderClients(){
   const {base,list:c}=results();updateChips(base,c.length);
   const shown=c.slice(0,limit),adm=isAdmin();
   $('clientsBody').innerHTML=shown.length?shown.map((x,i)=>{const s=stage(x.stage),u=userById(x.userId);
-    return `<tr class="${sel.has(x.id)?'sel':''}">${adm?`<td><input type="checkbox" ${sel.has(x.id)?'checked':''} onchange="toggleSel('${x.id}',this.checked)"></td>`:''}<td style="color:var(--muted)">${i+1}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.phone)}</td><td>${esc(x.address)||'—'}</td><td>${esc(x.diseaseType)||'—'}</td><td style="color:var(--success);font-weight:700;white-space:nowrap">${x.finalPrice?money(x.finalPrice):'—'}</td><td><span class="badge" style="background:${s.bg};color:${s.color}">${s.name}</span></td>${adm?`<td>${u?esc(userLabel(u)):'—'}</td>`:''}<td style="color:var(--muted)">${fdate(x.createdAt)}</td><td style="white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="openDetail('${x.id}')">Ko'rish</button> <button class="btn btn-secondary btn-sm" onclick="printBlank('${x.id}')">Blanka</button> <button class="btn btn-secondary btn-sm" onclick="openClientModal('${x.id}')">Tahrir</button> ${adm?`<button class="btn btn-danger btn-sm" onclick="delClient('${x.id}')">O'chirish</button>`:''}</td></tr>`}).join('')
-   :`<tr><td colspan="11" class="empty">Mijozlar topilmadi</td></tr>`;
+    return `<tr class="${sel.has(x.id)?'sel':''}">${adm?`<td><input type="checkbox" ${sel.has(x.id)?'checked':''} onchange="toggleSel('${x.id}',this.checked)"></td>`:''}<td style="color:var(--muted)">${i+1}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.phone)}</td><td>${esc(x.blankNo)||'—'}</td><td>${esc(x.address)||'—'}</td><td>${esc(x.diseaseType)||'—'}</td><td style="color:var(--success);font-weight:700;white-space:nowrap">${x.finalPrice?money(x.finalPrice):'—'}</td><td><span class="badge" style="background:${s.bg};color:${s.color}">${s.name}</span></td>${adm?`<td>${u?esc(userLabel(u)):'—'}</td>`:''}<td style="color:var(--muted)">${fdate(x.createdAt)}</td><td style="white-space:nowrap"><button class="btn btn-secondary btn-sm" onclick="openDetail('${x.id}')">Ko'rish</button> <button class="btn btn-secondary btn-sm" onclick="printBlank('${x.id}')">Blanka</button> <button class="btn btn-secondary btn-sm" onclick="openClientModal('${x.id}')">Tahrir</button> ${adm?`<button class="btn btn-danger btn-sm" onclick="delClient('${x.id}')">O'chirish</button>`:''}</td></tr>`}).join('')
+   :`<tr><td colspan="12" class="empty">Mijozlar topilmadi</td></tr>`;
   $('moreBox').classList.toggle('hidden',c.length<=limit);
   if(adm){const all=c.length>0&&c.every(x=>sel.has(x.id));$('selAll').checked=all;updateBulk()}
 }
@@ -721,13 +724,13 @@ async function delClient(id){
 
 /* ---------- CLIENT FORM ---------- */
 function openClientModal(id){
-  ['cId','cName','cPhone','cAddress','cDisease','cDiscount','cNotes'].forEach(k=>$(k).value='');
+  ['cId','cName','cPhone','cAddress','cBlank','cDisease','cDiscount','cNotes'].forEach(k=>$(k).value='');
   $('cStage').value='1';$('prods').innerHTML='';$('cmTitle').textContent="Yangi mijoz";
   if(isAdmin())$('cOwner').value=me.id;
   let x=null;
   if(id){x=S.clients.get(id);if(!x)return;
     $('cmTitle').textContent="Mijozni tahrirlash";$('cId').value=x.id;$('cName').value=x.name;$('cPhone').value=x.phone;
-    $('cAddress').value=x.address||'';$('cDisease').value=x.diseaseType||'';$('cDiscount').value=x.discount||'';
+    $('cAddress').value=x.address||'';$('cBlank').value=x.blankNo||'';$('cDisease').value=x.diseaseType||'';$('cDiscount').value=x.discount||'';
     $('cNotes').value=x.notes||'';$('cStage').value=x.stage;if(isAdmin())$('cOwner').value=x.userId}
   if(x&&x.products&&x.products.length)x.products.forEach(p=>addProductRow(p));else addProductRow();
   calcSummary();$('clientModal').classList.remove('hidden');
@@ -762,7 +765,7 @@ async function saveClient(){
   const name=$('cName').value.trim(),phone=$('cPhone').value.trim();
   if(!name)return toast("Ism familiya kiriting",'err');
   if(!phone)return toast("Telefon raqam kiriting",'err');
-  const client={id:$('cId').value||undefined,name,phone,address:$('cAddress').value.trim(),diseaseType:$('cDisease').value.trim(),
+  const client={id:$('cId').value||undefined,name,phone,address:$('cAddress').value.trim(),blankNo:$('cBlank').value.trim(),diseaseType:$('cDisease').value.trim(),
     stage:+$('cStage').value,products:formProducts(),discount:Math.max(0,+$('cDiscount').value||0),notes:$('cNotes').value.trim()};
   if(isAdmin())client.userId=$('cOwner').value;
   $('cSave').disabled=true;
@@ -781,6 +784,7 @@ function openDetail(id){
    <div class="grid2" style="margin-bottom:16px">
     <div><div class="detail-k">Ism familiya</div><b style="font-size:16px">${esc(x.name)}</b></div>
     <div><div class="detail-k">Telefon</div><b>${esc(x.phone)}</b></div>
+    <div><div class="detail-k">Blanka raqami</div><b>${esc(x.blankNo)||'—'}</b></div>
     <div><div class="detail-k">Manzil</div>${esc(x.address)||'—'}</div>
     <div><div class="detail-k">Kasallik turi</div>${esc(x.diseaseType)||'—'}</div>
    </div>
@@ -811,7 +815,7 @@ function printBlank(id){
   const u=userById(x.userId),rows=(x.products||[]);
   const logo='<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#94673F"/><path d="M14 30c0-9 6-15 18-16-1 11-7 18-16 18-1 0-2 0-2-2z" fill="#FFF7EC"/><path d="M15 34c4-7 9-12 15-15" stroke="#94673F" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
   $('printArea').innerHTML=`<div class="pb">
-    <div class="pb-head"><div class="brand">${logo}<div><b>GEPARO</b></div></div><div class="meta">Sana: ${fdate(Date.now())}</div></div>
+    <div class="pb-head"><div class="brand">${logo}<div><b>GEPARO</b></div></div><div class="meta">${x.blankNo?`Blanka № <b style="font-size:15pt">${esc(x.blankNo)}</b><br>`:''}Sana: ${fdate(Date.now())}</div></div>
     <h2>BUYURTMA BLANKASI</h2>
     <dl><dt>Mijoz</dt><dd>${esc(x.name)}</dd><dt>Telefon</dt><dd>${esc(x.phone)}</dd><dt>Manzil</dt><dd>${esc(x.address)}</dd></dl>
     <table><thead><tr><th>Mahsulot</th><th style="width:70px">Soni</th><th style="width:140px">Narxi</th><th style="width:150px">Summa</th></tr></thead><tbody>
