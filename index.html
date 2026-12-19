@@ -660,7 +660,7 @@ function applyStatic(){
 function markLang(){document.querySelectorAll('.lb[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l===LANG))}
 function setLang(l){
   LANG=l==='ru'?'ru':'uz';try{localStorage.setItem('geparo_lang',LANG)}catch{}
-  document.documentElement.lang=LANG;applyStatic();markLang();idxVer++;
+  document.documentElement.lang=LANG;applyStatic();markLang();idxVer++;$('loginErr').textContent='';
   if(me){
     fillStageSelects();$('uRole').textContent=isAdmin()?t('Administrator'):t('Menejer');
     chatBuilt=false;renderFilterBars();setStatus(lastOk);refresh();
