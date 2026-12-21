@@ -343,13 +343,14 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
         <div class="fg"><label>Telefon raqami *</label><input id="cPhone" placeholder="+998 90 123 45 67"></div>
       </div>
       <div class="grid2">
-        <div class="fg"><label>Manzil</label><input id="cAddress" placeholder="Viloyat, tuman, ko'cha"></div>
-        <div class="fg"><label>Blanka raqami</label><input id="cBlank" maxlength="40" placeholder="Masalan: 000123"></div>
+        <div class="fg"><label>Viloyat</label><select id="cRegion"></select></div>
+        <div class="fg"><label>Manzil</label><input id="cAddress" placeholder="Tuman, ko'cha, uy"></div>
       </div>
       <div class="grid2">
+        <div class="fg"><label>Blanka raqami</label><input id="cBlank" maxlength="40" placeholder="Masalan: 000123"></div>
         <div class="fg"><label>Kasallik turi</label><input id="cDisease" placeholder="Masalan: jigar yog'lanishi"></div>
-        <div class="fg"><label>Voronka bosqichi</label><select id="cStage"></select></div>
       </div>
+      <div class="fg"><label>Voronka bosqichi</label><select id="cStage"></select></div>
       <div class="fg admin-only hidden"><label>Mas'ul menejer</label><select id="cOwner"></select></div>
       <div class="fg"><label>Mahsulotlar</label><div id="prods"></div><button class="add-row" onclick="addProductRow()">+ Mahsulot qo'shish</button></div>
       <div class="sum">
@@ -532,7 +533,9 @@ const RU={
 "Telefon raqami *": "Номер телефона *",
 "To'liq ism familiya": "Полное имя и фамилия",
 "Blanka raqami": "Номер бланка",
-"Viloyat, tuman, ko'cha": "Область, район, улица",
+"Tuman, ko'cha, uy": "Район, улица, дом",
+"Viloyat": "Область",
+"— Viloyat tanlang —": "— Выберите область —",
 "Masalan: 000123": "Например: 000123",
 "Kasallik turi": "Тип заболевания",
 "Masalan: jigar yog'lanishi": "Например: жировой гепатоз",
@@ -662,7 +665,7 @@ function setLang(l){
   LANG=l==='ru'?'ru':'uz';try{localStorage.setItem('geparo_lang',LANG)}catch{}
   document.documentElement.lang=LANG;applyStatic();markLang();idxVer++;$('loginErr').textContent='';
   if(me){
-    fillStageSelects();$('uRole').textContent=isAdmin()?t('Administrator'):t('Menejer');
+    fillStageSelects();fillRegions();$('uRole').textContent=isAdmin()?t('Administrator'):t('Menejer');
     chatBuilt=false;renderFilterBars();setStatus(lastOk);refresh();
   }
 }
@@ -766,8 +769,31 @@ function initApp(){
   $('uRole').textContent=isAdmin()?t('Administrator'):t('Menejer');
   document.querySelectorAll('.admin-only').forEach(e=>e.classList.toggle('hidden',!isAdmin()));
   renderFilterBars();
-  fillStageSelects();
+  fillStageSelects();fillRegions();
   fillUserSelects();showView('dashboard');
+}
+/* viloyat shabloni: manzil "Viloyat nomi, tuman, ko'cha" ko'rinishida saqlanadi (serverni o'zgartirmaydi) */
+const REGIONS=[
+["Toshkent shahri","Город Ташкент"],["Toshkent viloyati","Ташкентская область"],["Andijon viloyati","Андижанская область"],
+["Buxoro viloyati","Бухарская область"],["Farg'ona viloyati","Ферганская область"],["Jizzax viloyati","Джизакская область"],
+["Namangan viloyati","Наманганская область"],["Navoiy viloyati","Навоийская область"],["Qashqadaryo viloyati","Кашкадарьинская область"],
+["Samarqand viloyati","Самаркандская область"],["Sirdaryo viloyati","Сырдарьинская область"],["Surxondaryo viloyati","Сурхандарьинская область"],
+["Xorazm viloyati","Хорезмская область"],["Qoraqalpog'iston Respublikasi","Республика Каракалпакстан"]];
+function fillRegions(){
+  const el=$('cRegion'),cur=el.value;
+  el.innerHTML=`<option value="">${t('— Viloyat tanlang —')}</option>`+REGIONS.map(r=>`<option value="${r[0]}">${LANG==='ru'?r[1]:r[0]}</option>`).join('');
+  el.value=cur;
+}
+function splitAddress(a){
+  a=(a||'').trim();
+  for(const r of REGIONS){const n=r[0];
+    if(a===n)return{region:n,rest:''};
+    if(a.startsWith(n+',')||a.startsWith(n+' '))return{region:n,rest:a.slice(n.length).replace(/^[,\s]+/,'')};}
+  return{region:'',rest:a};
+}
+function joinAddress(){
+  const r=$('cRegion').value,rest=$('cAddress').value.trim();
+  return [r,rest].filter(Boolean).join(', ');
 }
 function fillStageSelects(){
   const h=STAGES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
@@ -1008,12 +1034,12 @@ async function delClient(id){
 /* ---------- CLIENT FORM ---------- */
 function openClientModal(id){
   ['cId','cName','cPhone','cAddress','cBlank','cDisease','cDiscount','cNotes'].forEach(k=>$(k).value='');
-  $('cStage').value='1';$('prods').innerHTML='';$('cmTitle').textContent=t("Yangi mijoz");
+  $('cStage').value='1';$('cRegion').value='';$('prods').innerHTML='';$('cmTitle').textContent=t("Yangi mijoz");
   if(isAdmin())$('cOwner').value=me.id;
   let x=null;
   if(id){x=S.clients.get(id);if(!x)return;
     $('cmTitle').textContent=t("Mijozni tahrirlash");$('cId').value=x.id;$('cName').value=x.name;$('cPhone').value=x.phone;
-    $('cAddress').value=x.address||'';$('cBlank').value=x.blankNo||'';$('cDisease').value=x.diseaseType||'';$('cDiscount').value=x.discount||'';
+    {const sa=splitAddress(x.address);$('cRegion').value=sa.region;$('cAddress').value=sa.rest}$('cBlank').value=x.blankNo||'';$('cDisease').value=x.diseaseType||'';$('cDiscount').value=x.discount||'';
     $('cNotes').value=x.notes||'';$('cStage').value=x.stage;if(isAdmin())$('cOwner').value=x.userId}
   if(x&&x.products&&x.products.length)x.products.forEach(p=>addProductRow(p));else addProductRow();
   calcSummary();$('clientModal').classList.remove('hidden');
@@ -1048,7 +1074,7 @@ async function saveClient(){
   const name=$('cName').value.trim(),phone=$('cPhone').value.trim();
   if(!name)return toast(t("Ism familiya kiriting"),'err');
   if(!phone)return toast(t("Telefon raqam kiriting"),'err');
-  const client={id:$('cId').value||undefined,name,phone,address:$('cAddress').value.trim(),blankNo:$('cBlank').value.trim(),diseaseType:$('cDisease').value.trim(),
+  const client={id:$('cId').value||undefined,name,phone,address:joinAddress(),blankNo:$('cBlank').value.trim(),diseaseType:$('cDisease').value.trim(),
     stage:+$('cStage').value,products:formProducts(),discount:Math.max(0,+$('cDiscount').value||0),notes:$('cNotes').value.trim()};
   if(isAdmin())client.userId=$('cOwner').value;
   $('cSave').disabled=true;
