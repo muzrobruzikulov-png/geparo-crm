@@ -340,14 +340,14 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
       <input type="hidden" id="cId">
       <div class="grid2">
         <div class="fg"><label>Ism familiya *</label><input id="cName" placeholder="To'liq ism familiya"></div>
-        <div class="fg"><label>Telefon raqami *</label><input id="cPhone" placeholder="+998 90 123 45 67"></div>
+        <div class="fg"><label>Telefon raqami *</label><input id="cPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="+998 90 123 45 67" oninput="fmtPhoneInput(this)" onfocus="if(!this.value)fmtPhoneInput(this)"></div>
       </div>
       <div class="grid2">
         <div class="fg"><label>Viloyat</label><select id="cRegion"></select></div>
         <div class="fg"><label>Manzil</label><input id="cAddress" placeholder="Tuman, ko'cha, uy"></div>
       </div>
       <div class="grid2">
-        <div class="fg"><label>Blanka raqami</label><input id="cBlank" maxlength="40" placeholder="Masalan: 000123"></div>
+        <div class="fg"><label>Blanka raqami</label><input id="cBlank" maxlength="40" inputmode="numeric" autocomplete="off" placeholder="Masalan: 000123" oninput="this.value=this.value.replace(/\D/g,'')"></div>
         <div class="fg"><label>Kasallik turi</label><input id="cDisease" placeholder="Masalan: jigar yog'lanishi"></div>
       </div>
       <div class="fg"><label>Voronka bosqichi</label><select id="cStage"></select></div>
@@ -1032,13 +1032,28 @@ async function delClient(id){
 }
 
 /* ---------- CLIENT FORM ---------- */
+/* telefon: doim +998 bilan boshlanadi, faqat raqam, "+998 90 123 45 67" ko'rinishida */
+function fmtPhone(v){
+  let d=String(v||'').replace(/\D/g,'');
+  if(d.length<=3&&'998'.startsWith(d))return '+998'; // prefiksni o'chirib bo'lmaydi
+  if(d.startsWith('998'))d=d.slice(3);
+  d=d.slice(0,9);
+  let o='+998';
+  if(d.length)o+=' '+d.slice(0,2);
+  if(d.length>2)o+=' '+d.slice(2,5);
+  if(d.length>5)o+=' '+d.slice(5,7);
+  if(d.length>7)o+=' '+d.slice(7,9);
+  return o;
+}
+function fmtPhoneInput(el){el.value=fmtPhone(el.value)}
 function openClientModal(id){
   ['cId','cName','cPhone','cAddress','cBlank','cDisease','cDiscount','cNotes'].forEach(k=>$(k).value='');
+  $('cPhone').value='+998';
   $('cStage').value='1';$('cRegion').value='';$('prods').innerHTML='';$('cmTitle').textContent=t("Yangi mijoz");
   if(isAdmin())$('cOwner').value=me.id;
   let x=null;
   if(id){x=S.clients.get(id);if(!x)return;
-    $('cmTitle').textContent=t("Mijozni tahrirlash");$('cId').value=x.id;$('cName').value=x.name;$('cPhone').value=x.phone;
+    $('cmTitle').textContent=t("Mijozni tahrirlash");$('cId').value=x.id;$('cName').value=x.name;{const dg=String(x.phone||'').replace(/\D/g,'');$('cPhone').value=(dg.startsWith('998')||dg.length<=9)&&dg?fmtPhone(x.phone):(x.phone||'')}
     {const sa=splitAddress(x.address);$('cRegion').value=sa.region;$('cAddress').value=sa.rest}$('cBlank').value=x.blankNo||'';$('cDisease').value=x.diseaseType||'';$('cDiscount').value=x.discount||'';
     $('cNotes').value=x.notes||'';$('cStage').value=x.stage;if(isAdmin())$('cOwner').value=x.userId}
   if(x&&x.products&&x.products.length)x.products.forEach(p=>addProductRow(p));else addProductRow();
@@ -1071,7 +1086,8 @@ function calcSummary(){
   $('sSub').textContent=money(sub);$('sTotal').textContent=money(Math.max(0,sub-d));
 }
 async function saveClient(){
-  const name=$('cName').value.trim(),phone=$('cPhone').value.trim();
+  const name=$('cName').value.trim();let phone=$('cPhone').value.trim();
+  if(phone.replace(/\D/g,'')==='998')phone='';
   if(!name)return toast(t("Ism familiya kiriting"),'err');
   if(!phone)return toast(t("Telefon raqam kiriting"),'err');
   const client={id:$('cId').value||undefined,name,phone,address:joinAddress(),blankNo:$('cBlank').value.trim(),diseaseType:$('cDisease').value.trim(),
