@@ -663,6 +663,7 @@ const RU={
 "Saqlandi": "Сохранено",
 "Mahsulot saqlandi": "Товар сохранён",
 "Mahsulot o'chirilsinmi?": "Удалить товар?",
+"Buyurtmani bekor qilgan": "Отменил заказ",
 "Manba": "Источник",
 "— Manba tanlang —": "— Выберите источник —",
 "Barcha manbalar": "Все источники",
@@ -738,7 +739,8 @@ const STAGES = [
   {id:6,get name(){return t("Otkaz")},color:"#5E5348",bg:"#E9E2D9",dot:"#8C8073"},
   {id:7,get name(){return t("Buyurtma berdi")},color:"#11675E",bg:"#D5EEE9",dot:"#2BA396"},
   {id:8,get name(){return t("Buyurtma tasdiqlandi")},color:"#1F6B45",bg:"#CDEBD9",dot:"#35A06A"},
-  {id:9,get name(){return t("Qabul qilgan")},color:"#14532D",bg:"#BFE3C7",dot:"#1E8A4B"}
+  {id:9,get name(){return t("Qabul qilgan")},color:"#14532D",bg:"#BFE3C7",dot:"#1E8A4B"},
+  {id:10,get name(){return t("Buyurtmani bekor qilgan")},color:"#6B2D5C",bg:"#EBD9E6",dot:"#9B4F88"}
 ];
 
 const $=id=>document.getElementById(id);
@@ -885,13 +887,13 @@ function renderDashboard(){
   $('dnote').textContent=t("Davr: {r} · {m} bo'yicha",{r:(F.from||F.to)?(F.from?dn(F.from):'…')+' — '+(F.to?dn(F.to):'…'):t('barcha vaqt'),m:t(F.dm==='updated'?"oxirgi o'zgarish":"qo'shilgan sana")});
   $('stats').innerHTML=`
    <div class="stat"><div class="v">${c.length}</div><div class="l">${t("Jami mijozlar")}</div></div>
-   <div class="stat"><div class="v">${c.filter(x=>x.stage>=7).length}</div><div class="l">${t("Buyurtma bergan")}</div></div>
+   <div class="stat"><div class="v">${c.filter(x=>x.stage>=7&&x.stage<=9).length}</div><div class="l">${t("Buyurtma bergan")}</div></div>
    <div class="stat"><div class="v">${recv.length}</div><div class="l">${t("Qabul qilgan|stat")}</div></div>
    <div class="stat"><div class="v" style="font-size:19px;padding:5px 0">${money(recv.reduce((s,x)=>s+(x.finalPrice||0),0))}</div><div class="l">${t("Tushum (qabul qilganlar)")}</div></div>`;
   if(isAdmin()){
     $('mgrStats').innerHTML=`<table><thead><tr><th>${t('Menejer')}</th><th>${t('Jami lid')}</th><th>${t('Yangi')}</th><th>${t('Buyurtma berdi+')}</th><th>${t('Qabul qilgan|stat')}</th><th>${t('Tushum')}</th></tr></thead><tbody>`+
     S.users.map(u=>{const m=c.filter(x=>x.userId===u.id),r=m.filter(x=>x.stage===9);
-      return `<tr><td><b>${esc(userLabel(u))}</b></td><td>${m.length}</td><td>${m.filter(x=>x.stage===1).length}</td><td>${m.filter(x=>x.stage>=7).length}</td><td>${r.length}</td><td>${money(r.reduce((s,x)=>s+x.finalPrice,0))}</td></tr>`}).join('')+`</tbody></table>`;
+      return `<tr><td><b>${esc(userLabel(u))}</b></td><td>${m.length}</td><td>${m.filter(x=>x.stage===1).length}</td><td>${m.filter(x=>x.stage>=7&&x.stage<=9).length}</td><td>${r.length}</td><td>${money(r.reduce((s,x)=>s+x.finalPrice,0))}</td></tr>`}).join('')+`</tbody></table>`;
   }
   $('stageStats').innerHTML=STAGES.map(s=>{
     const st=c.filter(x=>x.stage===s.id),n=st.length,sm=st.reduce((a,x)=>a+(x.finalPrice||0),0),p=c.length?n/c.length*100:0;
