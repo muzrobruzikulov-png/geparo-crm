@@ -378,8 +378,9 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
       </div>
       <div class="grid2">
         <div class="fg"><label>Manba</label><select id="cSource"></select></div>
-        <div class="fg"><label>Voronka bosqichi</label><select id="cStage"></select></div>
+        <div class="fg"><label>Voronka bosqichi</label><select id="cStage" onchange="toggleReason()"></select></div>
       </div>
+      <div class="fg hidden" id="cReasonBox"><label>Bekor bo'lish sababi *</label><textarea id="cReason" rows="2" maxlength="300" placeholder="Mijoz nima uchun bekor qildi?"></textarea></div>
       <div class="fg admin-only hidden"><label>Mas'ul menejer</label><select id="cOwner"></select></div>
       <div class="fg"><label>Mahsulotlar</label><div id="prods"></div><button class="add-row" onclick="addProductRow()">+ Mahsulot qo'shish</button></div>
       <div class="sum">
@@ -393,15 +394,12 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
   </div>
 </div>
 
-<!-- BLANKA SO'ROVI -->
-<div class="overlay hidden" id="blankModal" onmousedown="if(event.target===this)blankAnswer(null)">
-  <div class="modal" style="max-width:420px">
-    <div class="modal-h"><h2 id="bkTitle">Blanka raqami</h2><button class="x" onclick="blankAnswer(null)">✕</button></div>
-    <div class="modal-b">
-      <div style="margin-bottom:12px;color:var(--muted)" id="bkText"></div>
-      <div class="fg" style="margin:0"><label>Blanka raqami *</label><input id="bkInput" maxlength="40" inputmode="numeric" autocomplete="off" placeholder="Masalan: 000123" oninput="this.value=this.value.replace(/\D/g,'')" onkeydown="if(event.key==='Enter')blankAnswer(this.value)"></div>
-    </div>
-    <div class="modal-f"><button class="btn btn-secondary" onclick="blankAnswer(null)">Bekor qilish</button><button class="btn btn-primary" onclick="blankAnswer($('bkInput').value)">Saqlash</button></div>
+<!-- BOSQICH UCHUN MAJBURIY MA'LUMOT SO'ROVI -->
+<div class="overlay hidden" id="reqModal" onmousedown="if(event.target===this)reqAnswer(false)">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-h"><h2 id="rqTitle"></h2><button class="x" onclick="reqAnswer(false)">✕</button></div>
+    <div class="modal-b"><div id="rqText" style="margin-bottom:12px;color:var(--muted)"></div><div id="rqFields"></div></div>
+    <div class="modal-f"><button class="btn btn-secondary" onclick="reqAnswer(false)">Bekor qilish</button><button class="btn btn-primary" onclick="reqAnswer(true)">Saqlash</button></div>
   </div>
 </div>
 
@@ -679,6 +677,13 @@ const RU={
 "Qabul qilgan yoki Buyurtmani bekor qilgan bosqichiga faqat «Buyurtma tasdiqlandi» bosqichidan o'tish mumkin": "Переход в «Получил» или «Отменил заказ» возможен только из «Заказ подтверждён»",
 "Bu bosqichga o'tkazish uchun blanka raqamini kiriting (faqat raqam)": "Для перевода на этот этап введите номер бланка (только цифры)",
 "Blanka raqami *": "Номер бланка *",
+"Majburiy maydonlar": "Обязательные поля",
+"Bekor bo'lish sababi *": "Причина отмены *",
+"Bekor bo'lish sababi": "Причина отмены",
+"Mijoz nima uchun bekor qildi?": "Почему клиент отменил заказ?",
+"Buyurtma berdi bosqichiga o'tkazish uchun mijozning ismi, telefon raqami va manzili to'ldirilgan bo'lishi kerak": "Для перевода в «Оформил заказ» должны быть заполнены имя, телефон и адрес клиента",
+"Buyurtmani bekor qilgan bosqichiga o'tkazish uchun bekor bo'lish sababini kiriting": "Для перевода в «Отменил заказ» укажите причину отмены",
+"Lidlarni faqat 1–6 bosqichlarga import qilish mumkin": "Лиды импортируются только в этапы 1–6",
 "Manba": "Источник",
 "— Manba tanlang —": "— Выберите источник —",
 "Barcha manbalar": "Все источники",
@@ -873,8 +878,9 @@ function joinAddress(){
 }
 function fillStageSelects(){
   const h=STAGES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
-  ['cStage','impStage'].forEach(id=>{const e=$(id),v=e.value;e.innerHTML=id==='impStage'?STAGES.filter(s=>!FINAL_STAGES.includes(s.id)).map(s=>`<option value="${s.id}">${s.name}</option>`).join(''):h;if(v)e.value=v});
+  ['cStage','impStage'].forEach(id=>{const e=$(id),v=e.value;e.innerHTML=id==='impStage'?STAGES.filter(s=>s.id<=6).map(s=>`<option value="${s.id}">${s.name}</option>`).join(''):h;if(v)e.value=v});
 }
+function toggleReason(){$('cReasonBox').classList.toggle('hidden',+$('cStage').value!==10)}
 function stageOptions(orig){
   [...$('cStage').options].forEach(o=>{o.disabled=!(orig!==null&&orig!==undefined?stageAllowed(orig,+o.value):!FINAL_STAGES.includes(+o.value))});
 }
@@ -940,7 +946,7 @@ function searchIdx(x){
   const k=x.updatedAt+'|'+x.userId+'|'+idxVer,hit=IDX.get(x);
   if(hit&&hit.k===k)return hit.ix;
   const u=userById(x.userId),prod=(x.products||[]).map(p=>p.name).join(' ');
-  const text=norm([x.name,x.address,x.blankNo,x.source,srcName(x.source),x.diseaseType,x.notes,stage(x.stage).name,u&&u.name,prod,fdate(x.createdAt)].join(' '));
+  const text=norm([x.name,x.address,x.blankNo,x.source,srcName(x.source),x.cancelReason,x.diseaseType,x.notes,stage(x.stage).name,u&&u.name,prod,fdate(x.createdAt)].join(' '));
   const ix={words:[...new Set(text.split(' ').filter(Boolean))],nameWords:norm(x.name).split(' '),phone:String(x.phone).replace(/\D/g,''),
     nums:[x.finalPrice,x.subtotal,x.discount,x.blankNo].filter(Boolean).map(v=>String(v).toLowerCase())};
   IDX.set(x,{k,ix});return ix;
@@ -1070,34 +1076,58 @@ document.addEventListener('drop',e=>{
   const c=e.target.closest&&e.target.closest('.col');if(!c)return;e.preventDefault();c.classList.remove('over');
   moveStage(e.dataTransfer.getData('text/plain'),+c.dataset.stage);
 });
-/* Qabul qilgan (9) va Buyurtmani bekor qilgan (10) bosqichiga faqat Buyurtma tasdiqlandi (8) dan o'tiladi, blanka raqami majburiy */
+/* Bosqich qoidalari:
+   7  Buyurtma berdi: ism, telefon, manzil (viloyat + manzil) majburiy
+   8, 9 Tasdiqlandi / Qabul qilgan: blanka raqami majburiy (faqat raqam)
+   9, 10 faqat 8 dan o'tiladi; 10 Buyurtmani bekor qilgan: bekor bo'lish sababi majburiy */
 const FINAL_STAGES=[9,10];
 const STAGE_RULE_MSG="Qabul qilgan yoki Buyurtmani bekor qilgan bosqichiga faqat «Buyurtma tasdiqlandi» bosqichidan o'tish mumkin";
 const BLANK_REQ_MSG="Bu bosqichga o'tkazish uchun blanka raqamini kiriting (faqat raqam)";
+const ADDR_REQ_MSG="Buyurtma berdi bosqichiga o'tkazish uchun mijozning ismi, telefon raqami va manzili to'ldirilgan bo'lishi kerak";
+const REASON_REQ_MSG="Buyurtmani bekor qilgan bosqichiga o'tkazish uchun bekor bo'lish sababini kiriting";
 function stageAllowed(from,to){return from===to||!FINAL_STAGES.includes(to)||from===8}
-let blankResolve=null;
-function askBlank(x,st){
+const reqNeeds=st=>st===7?['name','phone','address']:(st===8||st===9)?['blank']:st===10?['reason']:[];
+let reqResolve=null,reqStage=0;
+function askReq(x,st){
   return new Promise(res=>{
-    blankResolve=res;
-    $('bkTitle').textContent=t('Blanka raqami');
-    $('bkText').textContent=x.name+' → '+stage(st).name;
-    $('bkInput').value=x.blankNo||'';
-    $('blankModal').classList.remove('hidden');setTimeout(()=>$('bkInput').focus(),50);
+    reqResolve=res;reqStage=st;
+    const need=reqNeeds(st),sa=splitAddress(x.address),h=[];
+    if(need.includes('name'))h.push(`<div class="fg"><label>${t('Ism familiya *')}</label><input id="rqName" value="${esc(x.name)}"></div>`);
+    if(need.includes('phone'))h.push(`<div class="fg"><label>${t('Telefon raqami *')}</label><input id="rqPhone" type="tel" inputmode="tel" value="${esc(fmtPhone(x.phone))}" oninput="fmtPhoneInput(this)"></div>`);
+    if(need.includes('address'))h.push(`<div class="grid2"><div class="fg"><label>${t('Viloyat')} *</label><select id="rqRegion"><option value="">${t('— Viloyat tanlang —')}</option>${REGIONS.map(r=>`<option value="${r[0]}">${esc(LANG==='ru'?r[1]:r[0])}</option>`).join('')}</select></div><div class="fg"><label>${t('Manzil')} *</label><input id="rqAddr" value="${esc(sa.rest)}" placeholder="${esc(t("Tuman, ko'cha, uy"))}"></div></div>`);
+    if(need.includes('blank'))h.push(`<div class="fg"><label>${t('Blanka raqami *')}</label><input id="rqBlank" maxlength="40" inputmode="numeric" autocomplete="off" value="${esc(x.blankNo||'')}" placeholder="${esc(t('Masalan: 000123'))}" oninput="this.value=this.value.replace(/\\D/g,'')"></div>`);
+    if(need.includes('reason'))h.push(`<div class="fg"><label>${t('Bekor bo\'lish sababi *')}</label><textarea id="rqReason" rows="3" maxlength="300" placeholder="${esc(t('Mijoz nima uchun bekor qildi?'))}">${esc(st===10&&x.stage===10?x.cancelReason||'':'')}</textarea></div>`);
+    $('rqTitle').textContent=t('Majburiy maydonlar');
+    $('rqText').textContent=x.name+' → '+stage(st).name;
+    $('rqFields').innerHTML=h.join('');
+    if(need.includes('address'))$('rqRegion').value=sa.region;
+    $('reqModal').classList.remove('hidden');
+    const f=$('rqFields').querySelector('input,textarea,select');if(f)setTimeout(()=>f.focus(),50);
   });
 }
-function blankAnswer(v){
-  if(v!==null){v=String(v).replace(/\D/g,'');if(!v){toast(t(BLANK_REQ_MSG),'err');return}}
-  $('blankModal').classList.add('hidden');
-  const r=blankResolve;blankResolve=null;if(r)r(v);
+function reqAnswer(ok){
+  const close=v=>{$('reqModal').classList.add('hidden');const r=reqResolve;reqResolve=null;if(r)r(v)};
+  if(!ok)return close(null);
+  const need=reqNeeds(reqStage),out={};
+  if(need.includes('name')){out.name=$('rqName').value.trim()}
+  if(need.includes('phone')){const ph=$('rqPhone').value.trim();out.phone=ph.replace(/\D/g,'')==='998'?'':ph}
+  if(need.includes('address')){out.address=[$('rqRegion').value,$('rqAddr').value.trim()].filter(Boolean).join(', ');out._regionOk=!!$('rqRegion').value&&!!$('rqAddr').value.trim()}
+  if(need.includes('blank')){out.blankNo=$('rqBlank').value.replace(/\D/g,'')}
+  if(need.includes('reason')){out.cancelReason=$('rqReason').value.trim()}
+  if(reqStage===7&&(!out.name||!out.phone||!out._regionOk))return toast(t(ADDR_REQ_MSG),'err');
+  if((reqStage===8||reqStage===9)&&!out.blankNo)return toast(t(BLANK_REQ_MSG),'err');
+  if(reqStage===10&&out.cancelReason.length<2)return toast(t(REASON_REQ_MSG),'err');
+  delete out._regionOk;close(out);
 }
 async function moveStage(id,st){
   const x=S.clients.get(id);if(!x||x.stage===st)return;
   if(!stageAllowed(x.stage,st))return toast(t(STAGE_RULE_MSG),'err');
-  let blank=x.blankNo;
-  if(FINAL_STAGES.includes(st)){blank=await askBlank(x,st);if(blank===null)return}
-  const old={stage:x.stage,blankNo:x.blankNo};x.stage=st;x.blankNo=blank;renderKanban();
+  let patch={};
+  if(reqNeeds(st).length){patch=await askReq(x,st);if(!patch)return}
+  const keys=['stage',...Object.keys(patch)],old={};keys.forEach(k=>old[k]=x[k]);
+  Object.assign(x,patch,{stage:st});renderKanban();
   try{const j=await api('saveClient',{client:x});S.clients.set(j.client.id,j.client);toast(t("Bosqich o'zgartirildi"));refresh()}
-  catch(e){x.stage=old.stage;x.blankNo=old.blankNo;renderKanban();toast(e.message,'err')}
+  catch(e){Object.assign(x,old);renderKanban();toast(e.message,'err')}
 }
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('.card');if(c)openDetail(c.dataset.id)});
 
@@ -1253,15 +1283,15 @@ function fmtPhoneInput(el){el.value=fmtPhone(el.value)}
 function openClientModal(id){
   ['cId','cName','cPhone','cAddress','cBlank','cDisease','cDiscount','cNotes'].forEach(k=>$(k).value='');
   $('cPhone').value='+998';
-  $('cStage').value='1';$('cRegion').value='';$('cSource').value='';$('prods').innerHTML='';$('cmTitle').textContent=t("Yangi mijoz");
+  $('cStage').value='1';$('cRegion').value='';$('cSource').value='';$('cReason').value='';$('prods').innerHTML='';$('cmTitle').textContent=t("Yangi mijoz");
   if(isAdmin())$('cOwner').value=me.id;
   let x=null;
   if(id){x=S.clients.get(id);if(!x)return;
     $('cmTitle').textContent=t("Mijozni tahrirlash");$('cId').value=x.id;$('cName').value=x.name;{const dg=String(x.phone||'').replace(/\D/g,'');$('cPhone').value=(dg.startsWith('998')||dg.length<=9)&&dg?fmtPhone(x.phone):(x.phone||'')}
-    {const sa=splitAddress(x.address);$('cRegion').value=sa.region;$('cAddress').value=sa.rest}$('cBlank').value=x.blankNo||'';$('cDisease').value=x.diseaseType||'';$('cSource').value=x.source||'';$('cDiscount').value=x.discount||'';
+    {const sa=splitAddress(x.address);$('cRegion').value=sa.region;$('cAddress').value=sa.rest}$('cBlank').value=x.blankNo||'';$('cDisease').value=x.diseaseType||'';$('cSource').value=x.source||'';$('cReason').value=x.cancelReason||'';$('cDiscount').value=x.discount||'';
     $('cNotes').value=x.notes||'';$('cStage').value=x.stage;if(isAdmin())$('cOwner').value=x.userId}
   if(x&&x.products&&x.products.length)x.products.forEach(p=>addProductRow(p));else addProductRow();
-  stageOptions(x?x.stage:null);
+  stageOptions(x?x.stage:null);toggleReason();
   calcSummary();$('clientModal').classList.remove('hidden');
 }
 function closeClientModal(){$('clientModal').classList.add('hidden')}
@@ -1298,10 +1328,13 @@ async function saveClient(){
   const client={id:$('cId').value||undefined,name,phone,address:joinAddress(),blankNo:$('cBlank').value.trim(),source:$('cSource').value,diseaseType:$('cDisease').value.trim(),
     stage:+$('cStage').value,products:formProducts(),discount:Math.max(0,+$('cDiscount').value||0),notes:$('cNotes').value.trim()};
   if(isAdmin())client.userId=$('cOwner').value;
-  {const prev=client.id&&S.clients.get(client.id)?S.clients.get(client.id).stage:0;
-   if(client.stage!==prev&&FINAL_STAGES.includes(client.stage)){
-     if(!stageAllowed(prev,client.stage))return toast(t(STAGE_RULE_MSG),'err');
-     if(!/^\d+$/.test(client.blankNo)){$('cBlank').focus();return toast(t(BLANK_REQ_MSG),'err')}}}
+  client.cancelReason=$('cReason').value.trim();
+  {const prev=client.id&&S.clients.get(client.id)?S.clients.get(client.id).stage:0,st=client.stage;
+   if(st!==prev){
+     if(FINAL_STAGES.includes(st)&&!stageAllowed(prev,st))return toast(t(STAGE_RULE_MSG),'err');
+     if(st===7){const sa=splitAddress(client.address);if(!client.name||!client.phone||!sa.region||!sa.rest){$(sa.region?'cAddress':'cRegion').focus();return toast(t(ADDR_REQ_MSG),'err')}}
+     if((st===8||st===9)&&!/^\d+$/.test(client.blankNo)){$('cBlank').focus();return toast(t(BLANK_REQ_MSG),'err')}
+     if(st===10&&client.cancelReason.length<2){$('cReason').focus();return toast(t(REASON_REQ_MSG),'err')}}}
   $('cSave').disabled=true;
   try{
     const j=await api('saveClient',{client});
@@ -1321,6 +1354,7 @@ function openDetail(id){
     <div><div class="detail-k">${t("Blanka raqami")}</div><b>${esc(x.blankNo)||'—'}</b></div>
     <div><div class="detail-k">${t("Manzil")}</div>${esc(x.address)||'—'}</div>
     <div><div class="detail-k">${t("Kasallik turi")}</div>${esc(x.diseaseType)||'—'}</div>
+    ${x.stage===10&&x.cancelReason?`<div style="grid-column:1/-1"><div class="detail-k">${t("Bekor bo'lish sababi")}</div><div style="background:#F6ECF3;border:1px solid #E3C7DB;border-radius:8px;padding:8px 10px;white-space:pre-wrap">${esc(x.cancelReason)}</div></div>`:''}
     <div><div class="detail-k">${t("Manba")}</div>${x.source?`<span class="srcb" style="margin:0">${esc(srcName(x.source))}</span>`:'—'}</div>
    </div>
    <div class="detail-k">${t("Bosqich")}</div><span class="badge" style="background:${s.bg};color:${s.color};padding:5px 12px">${s.name}</span>
