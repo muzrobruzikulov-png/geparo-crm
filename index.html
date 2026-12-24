@@ -393,6 +393,18 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
   </div>
 </div>
 
+<!-- BLANKA SO'ROVI -->
+<div class="overlay hidden" id="blankModal" onmousedown="if(event.target===this)blankAnswer(null)">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-h"><h2 id="bkTitle">Blanka raqami</h2><button class="x" onclick="blankAnswer(null)">✕</button></div>
+    <div class="modal-b">
+      <div style="margin-bottom:12px;color:var(--muted)" id="bkText"></div>
+      <div class="fg" style="margin:0"><label>Blanka raqami *</label><input id="bkInput" maxlength="40" inputmode="numeric" autocomplete="off" placeholder="Masalan: 000123" oninput="this.value=this.value.replace(/\D/g,'')" onkeydown="if(event.key==='Enter')blankAnswer(this.value)"></div>
+    </div>
+    <div class="modal-f"><button class="btn btn-secondary" onclick="blankAnswer(null)">Bekor qilish</button><button class="btn btn-primary" onclick="blankAnswer($('bkInput').value)">Saqlash</button></div>
+  </div>
+</div>
+
 <!-- DETAIL MODAL -->
 <div class="overlay hidden" id="detailModal" onmousedown="if(event.target===this)closeDetail()">
   <div class="modal">
@@ -664,6 +676,9 @@ const RU={
 "Mahsulot saqlandi": "Товар сохранён",
 "Mahsulot o'chirilsinmi?": "Удалить товар?",
 "Buyurtmani bekor qilgan": "Отменил заказ",
+"Qabul qilgan yoki Buyurtmani bekor qilgan bosqichiga faqat «Buyurtma tasdiqlandi» bosqichidan o'tish mumkin": "Переход в «Получил» или «Отменил заказ» возможен только из «Заказ подтверждён»",
+"Bu bosqichga o'tkazish uchun blanka raqamini kiriting (faqat raqam)": "Для перевода на этот этап введите номер бланка (только цифры)",
+"Blanka raqami *": "Номер бланка *",
 "Manba": "Источник",
 "— Manba tanlang —": "— Выберите источник —",
 "Barcha manbalar": "Все источники",
@@ -858,7 +873,10 @@ function joinAddress(){
 }
 function fillStageSelects(){
   const h=STAGES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
-  ['cStage','impStage'].forEach(id=>{const e=$(id),v=e.value;e.innerHTML=h;if(v)e.value=v});
+  ['cStage','impStage'].forEach(id=>{const e=$(id),v=e.value;e.innerHTML=id==='impStage'?STAGES.filter(s=>!FINAL_STAGES.includes(s.id)).map(s=>`<option value="${s.id}">${s.name}</option>`).join(''):h;if(v)e.value=v});
+}
+function stageOptions(orig){
+  [...$('cStage').options].forEach(o=>{o.disabled=!(orig!==null&&orig!==undefined?stageAllowed(orig,+o.value):!FINAL_STAGES.includes(+o.value))});
 }
 function ownerOptions(){return S.users.map(u=>`<option value="${u.id}">${esc(userLabel(u))}</option>`).join('')}
 function fillUserSelects(){
@@ -1052,11 +1070,34 @@ document.addEventListener('drop',e=>{
   const c=e.target.closest&&e.target.closest('.col');if(!c)return;e.preventDefault();c.classList.remove('over');
   moveStage(e.dataTransfer.getData('text/plain'),+c.dataset.stage);
 });
+/* Qabul qilgan (9) va Buyurtmani bekor qilgan (10) bosqichiga faqat Buyurtma tasdiqlandi (8) dan o'tiladi, blanka raqami majburiy */
+const FINAL_STAGES=[9,10];
+const STAGE_RULE_MSG="Qabul qilgan yoki Buyurtmani bekor qilgan bosqichiga faqat «Buyurtma tasdiqlandi» bosqichidan o'tish mumkin";
+const BLANK_REQ_MSG="Bu bosqichga o'tkazish uchun blanka raqamini kiriting (faqat raqam)";
+function stageAllowed(from,to){return from===to||!FINAL_STAGES.includes(to)||from===8}
+let blankResolve=null;
+function askBlank(x,st){
+  return new Promise(res=>{
+    blankResolve=res;
+    $('bkTitle').textContent=t('Blanka raqami');
+    $('bkText').textContent=x.name+' → '+stage(st).name;
+    $('bkInput').value=x.blankNo||'';
+    $('blankModal').classList.remove('hidden');setTimeout(()=>$('bkInput').focus(),50);
+  });
+}
+function blankAnswer(v){
+  if(v!==null){v=String(v).replace(/\D/g,'');if(!v){toast(t(BLANK_REQ_MSG),'err');return}}
+  $('blankModal').classList.add('hidden');
+  const r=blankResolve;blankResolve=null;if(r)r(v);
+}
 async function moveStage(id,st){
   const x=S.clients.get(id);if(!x||x.stage===st)return;
-  const old=x.stage;x.stage=st;renderKanban();
-  try{const j=await api('saveClient',{client:x});S.clients.set(j.client.id,j.client);toast(t("Bosqich o'zgartirildi"))}
-  catch(e){x.stage=old;renderKanban();toast(e.message,'err')}
+  if(!stageAllowed(x.stage,st))return toast(t(STAGE_RULE_MSG),'err');
+  let blank=x.blankNo;
+  if(FINAL_STAGES.includes(st)){blank=await askBlank(x,st);if(blank===null)return}
+  const old={stage:x.stage,blankNo:x.blankNo};x.stage=st;x.blankNo=blank;renderKanban();
+  try{const j=await api('saveClient',{client:x});S.clients.set(j.client.id,j.client);toast(t("Bosqich o'zgartirildi"));refresh()}
+  catch(e){x.stage=old.stage;x.blankNo=old.blankNo;renderKanban();toast(e.message,'err')}
 }
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('.card');if(c)openDetail(c.dataset.id)});
 
@@ -1220,6 +1261,7 @@ function openClientModal(id){
     {const sa=splitAddress(x.address);$('cRegion').value=sa.region;$('cAddress').value=sa.rest}$('cBlank').value=x.blankNo||'';$('cDisease').value=x.diseaseType||'';$('cSource').value=x.source||'';$('cDiscount').value=x.discount||'';
     $('cNotes').value=x.notes||'';$('cStage').value=x.stage;if(isAdmin())$('cOwner').value=x.userId}
   if(x&&x.products&&x.products.length)x.products.forEach(p=>addProductRow(p));else addProductRow();
+  stageOptions(x?x.stage:null);
   calcSummary();$('clientModal').classList.remove('hidden');
 }
 function closeClientModal(){$('clientModal').classList.add('hidden')}
@@ -1256,6 +1298,10 @@ async function saveClient(){
   const client={id:$('cId').value||undefined,name,phone,address:joinAddress(),blankNo:$('cBlank').value.trim(),source:$('cSource').value,diseaseType:$('cDisease').value.trim(),
     stage:+$('cStage').value,products:formProducts(),discount:Math.max(0,+$('cDiscount').value||0),notes:$('cNotes').value.trim()};
   if(isAdmin())client.userId=$('cOwner').value;
+  {const prev=client.id&&S.clients.get(client.id)?S.clients.get(client.id).stage:0;
+   if(client.stage!==prev&&FINAL_STAGES.includes(client.stage)){
+     if(!stageAllowed(prev,client.stage))return toast(t(STAGE_RULE_MSG),'err');
+     if(!/^\d+$/.test(client.blankNo)){$('cBlank').focus();return toast(t(BLANK_REQ_MSG),'err')}}}
   $('cSave').disabled=true;
   try{
     const j=await api('saveClient',{client});
